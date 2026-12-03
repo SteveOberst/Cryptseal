@@ -1,0 +1,6 @@
+@@ {"defaults": [false], "name": "satisfies", "return": "bool", "static": false, "types": ["KeyPolicy"]}
+"""Checks candidate availability and every required enforced property."""
+return self.availability == Availability.CANDIDATE and self.enforced & @arg0@.required == @arg0@.required
+@@ {"defaults": [], "name": "unknown", "return": "Capability", "static": false, "types": []}
+"""Returns properties not established or ruled out by the report."""
+return Capability(~int(self.enforced | self.reported | self.unavailable))

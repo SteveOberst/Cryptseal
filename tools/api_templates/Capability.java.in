@@ -1,0 +1,31 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.*;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+/** A property that can be required or reported by the backend. */
+public enum Capability {
+@MEMBERS@;
+
+    private final int mask;
+
+    Capability(int mask) { this.mask = mask; }
+
+    static int encode(Set<Capability> capabilities) {
+        int result = 0;
+        for (Capability capability : capabilities)
+            result |= capability.mask;
+        return result;
+    }
+
+    static Set<Capability> decode(int mask) {
+        var result = EnumSet.noneOf(Capability.class);
+        for (Capability capability : values()) {
+            if ((mask & capability.mask) != 0)
+                result.add(capability);
+        }
+        return Set.copyOf(result);
+    }
+}

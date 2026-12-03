@@ -1,0 +1,19 @@
+package io.github.steveoberst.cryptseal;
+
+import java.util.Objects;
+
+/** A policy-specific, UI-free enrollment assessment, never proof about a key. */
+public record Preflight(@FIELDS@) {
+    public Preflight {
+        Objects.requireNonNull(policy, "policy");
+        Objects.requireNonNull(capabilities, "capabilities");
+    }
+
+    static Preflight query(KeyPolicy policy, java.util.function.IntFunction<int[]> operation) {
+        Objects.requireNonNull(policy, "policy");
+        return new Preflight(policy, Bindings.api().loaded()
+                ? Capabilities.decode(operation.apply(policy.mask())) : Capabilities.unsupported());
+    }
+
+@METHODS@
+}

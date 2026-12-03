@@ -1,0 +1,78 @@
+package io.github.steveoberst.cryptseal.internal;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/** Internal shared native extraction for the JNI and JNA adapters. */
+public final class NativeLibrary {
+    private NativeLibrary() {}
+
+    /**
+     * Extracts the packaged library and preloads its packaged dependencies, or returns null for an
+     * unsupported target.
+     */
+    public static Path extract() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        os = os.startsWith("windows") ? "windows"
+             : os.startsWith("mac")   ? "macos"
+             : os.startsWith("linux") ? "linux"
+                                      : "";
+        String arch = switch (System.getProperty("os.arch", "").toLowerCase(Locale.ROOT)) {
+            case "amd64", "x64", "x86_64" -> "x86_64";
+            case "aarch64", "arm64" -> "aarch64";
+            default -> "";
+        };
+        if (os.isEmpty() || arch.isEmpty())
+            return null;
+        String file = System.mapLibraryName("cryptseal");
+        String resource = "/META-INF/cryptseal/" + os + "-" + arch + "/" + file;
+        try (var source = NativeLibrary.class.getResourceAsStream(resource)) {
+            if (source == null) {
+                if ((os.equals("windows") && arch.equals("x86_64")) ||
+                    (os.equals("macos") && arch.equals("aarch64")) ||
+                    (os.equals("linux") && arch.equals("x86_64")))
+                    throw new UnsatisfiedLinkError("Missing Cryptseal resource " + resource);
+                return null;
+            }
+            var directory = Files.createTempDirectory("cryptseal-");
+            directory.toFile().deleteOnExit();
+            String[] dependencies = new String[0];
+            String base = resource.substring(0, resource.lastIndexOf('/') + 1);
+            try (var manifest =
+                     NativeLibrary.class.getResourceAsStream(base + "dependencies.txt")) {
+                if (manifest != null)
+                    dependencies = new String(manifest.readAllBytes(), StandardCharsets.UTF_8)
+                                       .lines()
+                                       .filter(line -> !line.isBlank())
+                                       .toArray(String[] ::new);
+            }
+            for (String dependency : dependencies) {
+                if (dependency.contains("/") || dependency.contains("\\") ||
+                    dependency.contains(".."))
+                    throw new IOException("Invalid bundled native dependency name");
+                try (var bundled = NativeLibrary.class.getResourceAsStream(base + dependency)) {
+                    if (bundled == null)
+                        throw new IOException("Missing bundled dependency: " + dependency);
+                    {
+                        var target = directory.resolve(dependency);
+                        target.toFile().deleteOnExit();
+                        Files.copy(bundled, target);
+                        System.load(target.toAbsolutePath().toString());
+                    }
+                }
+            }
+            var library = directory.resolve(file);
+            library.toFile().deleteOnExit();
+            Files.copy(source, library);
+            return library.toAbsolutePath();
+        } catch (IOException failure) {
+            var error =
+                new UnsatisfiedLinkError("Could not extract the packaged Cryptseal library");
+            error.initCause(failure);
+            throw error;
+        }
+    }
+}

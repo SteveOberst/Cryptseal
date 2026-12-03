@@ -1,0 +1,40 @@
+[build-system]
+requires = ["scikit-build-core==0.11.6"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "cryptseal"
+dynamic = ["version"]
+description = "Native user-authenticated protection for desktop application data"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "third_party/licenses/*.txt"]
+
+[project.urls]
+Source = "https://github.com/SteveOberst/Cryptseal"
+Issues = "https://github.com/SteveOberst/Cryptseal/issues"
+
+[tool.scikit-build]
+wheel.packages = [] # CMake installs the complete generated package.
+wheel.py-api = "py3"
+cmake.build-type = "Release"
+cmake.args = ["-DBUILD_TESTING=OFF"]
+install.components = ["python"]
+sdist.exclude = [
+    "build/**",
+    "dist/**",
+    "design/**",
+    ".venv/**",
+    ".cache/**",
+    "node_modules/**",
+    "docs/.vitepress/.temp/**",
+    "jvm/.gradle/**",
+    "jvm/build/**",
+    "jvm/jna/build/**",
+]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "version.txt"
+regex = "^(?P<value>[0-9]+\\.[0-9]+\\.[0-9]+(?:-(?:alpha|beta|rc)\\.[0-9]+)?)\\s*$"

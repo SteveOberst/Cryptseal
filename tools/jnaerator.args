@@ -1,0 +1,23 @@
+// Generated JNA bindings from the canonical public C ABI header.
+-runtime
+JNA
+-mode
+Directory
+-package
+io.github.steveoberst.cryptseal.jna.internal.generated
+-library
+Cryptseal
+-sizeAsLong
+-noStaticInit
+-skipLibraryInstance
+-noPrimitiveArrays
+-noComments
+-f
+-I$(DIR)/jna/include
+-I$(DIR)/../include
+-o
+$(DIR)/../jvm/jna/build/generated/java
+$(DIR)/../include/cryptseal/types/common.h
+$(DIR)/../include/cryptseal/abi/storage.h
+$(DIR)/../include/cryptseal/abi/fido.h
+$(DIR)/../include/cryptseal/abi/signing.h

@@ -1,0 +1,7 @@
+find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
+add_library(cryptseal_openssl_crypto OBJECT src/crypto.cpp)
+cryptseal_native_target(cryptseal_openssl_crypto)
+target_link_libraries(cryptseal_openssl_crypto PRIVATE cryptseal_backend_contract)
+target_link_libraries(cryptseal_openssl_crypto PRIVATE OpenSSL::Crypto)
+add_library(cryptseal_crypto ALIAS cryptseal_openssl_crypto)
+set_target_properties(cryptseal_openssl_crypto PROPERTIES FOLDER Native/OpenSSL)

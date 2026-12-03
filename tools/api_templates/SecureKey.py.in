@@ -1,0 +1,7 @@
+class SecureKey(_KeyHandle):
+    """An encryption handle. Signing uses a separate SigningKey."""
+
+    def __init__(self) -> None:
+        raise TypeError("Use SecureKey.create() or SecureKey.open()")
+
+@METHODS@

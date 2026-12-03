@@ -1,0 +1,14 @@
+@@ {"defaults": [false, false], "name": "from_der", "return": "SigningPublicKey", "static": true, "types": ["SigningAlgorithm", "ByteView"]}
+return cls(SigningAlgorithm(@arg0@), _bytes(@arg1@))
+@@ {"defaults": [], "name": "algorithm", "return": "SigningAlgorithm", "static": false, "types": []}
+return self._algorithm
+@@ {"defaults": [], "name": "export_der", "return": "ByteBuffer", "static": false, "types": []}
+return self._der
+@@ {"defaults": [false, false], "name": "verify", "return": "bool", "static": false, "types": ["ByteView", "ByteView"]}
+@arg0@, @arg1@ = _bytes(@arg0@), _bytes(@arg1@)
+code = _library().cs_verify(int(self._algorithm), self._der, len(self._der),
+                           @arg0@, len(@arg0@), @arg1@, len(@arg1@))
+if code == Status.INVALID_SIGNATURE:
+    return False
+_checked(code)
+return True

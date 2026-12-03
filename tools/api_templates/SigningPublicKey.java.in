@@ -1,0 +1,20 @@
+package io.github.steveoberst.cryptseal;
+
+import java.util.Objects;
+
+/** An immutable algorithm and validated DER public key, independent of a credential. */
+public final class SigningPublicKey {
+    private final SigningAlgorithm algorithm;
+    private final byte[] der;
+    private SigningPublicKey(SigningAlgorithm algorithm, byte[] der) {
+        this.algorithm = algorithm;
+        this.der = der;
+    }
+
+    @Override public boolean equals(Object other) {
+        return other instanceof SigningPublicKey key && algorithm == key.algorithm && java.util.Arrays.equals(der, key.der);
+    }
+    @Override public int hashCode() { return 31 * algorithm.hashCode() + java.util.Arrays.hashCode(der); }
+
+@METHODS@
+}

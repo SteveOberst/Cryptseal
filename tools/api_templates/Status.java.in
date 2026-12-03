@@ -1,0 +1,23 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.*;
+
+/** Status returned by the native C ABI. */
+public enum Status {
+@MEMBERS@;
+
+    private final int code;
+
+    Status(int code) { this.code = code; }
+
+    /** Returns the numeric C ABI status. */
+    public int code() { return code; }
+
+    static Status decode(int code) {
+        for (Status status : values()) {
+            if (status.code == code)
+                return status;
+        }
+        return UNKNOWN;
+    }
+}

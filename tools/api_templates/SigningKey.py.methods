@@ -1,0 +1,58 @@
+@@ {"defaults": [true], "name": "probe", "return": "Preflight", "static": true, "types": ["KeyPolicy"]}
+report = _Report()
+_checked(getattr(_library(), cls._probe_operation)(_policy(@arg0@), _ctypes.byref(report)))
+return Preflight(@arg0@, _report(report))
+@@ {"defaults": [false], "name": "delete_reference", "return": "void", "static": true, "types": ["ByteView"]}
+@arg0@ = _bytes(@arg0@)
+_checked(getattr(_library(), cls._delete_reference_operation)(@arg0@, len(@arg0@)))
+@@ {"defaults": [true, true], "name": "create", "return": "SigningKey", "static": true, "types": ["std::string_view", "KeyPolicy"]}
+if not isinstance(@arg0@, str):
+    raise TypeError("@arg0@ must be str")
+name = @arg0@.encode("utf-8")
+handle = _ctypes.c_void_p()
+_checked(getattr(_library(), cls._create_operation)(name, len(name), _policy(@arg1@), _ctypes.byref(handle)))
+return cls._from_handle(handle)
+@@ {"defaults": [false, true], "name": "open", "return": "SigningKey", "static": true, "types": ["ByteView", "KeyPolicy"]}
+@arg0@ = _bytes(@arg0@)
+handle = _ctypes.c_void_p()
+_checked(getattr(_library(), cls._open_operation)(@arg0@, len(@arg0@), _policy(@arg1@), _ctypes.byref(handle)))
+return cls._from_handle(handle)
+@@ {"defaults": [], "name": "capabilities", "return": "Capabilities", "static": false, "types": []}
+"""Returns the capabilities associated with this handle."""
+with self._lock:
+    self._ensure_open()
+    report = _Report()
+    _checked(getattr(_library(), self._report_operation)(self._handle, _ctypes.byref(report)))
+    return _report(report)
+@@ {"defaults": [], "name": "algorithm", "return": "SigningAlgorithm", "static": false, "types": []}
+"""Returns the algorithm used by this credential."""
+with self._lock:
+    self._ensure_open()
+    result = _ctypes.c_uint32()
+    _checked(_library().cs_signing_key_algorithm(self._handle, _ctypes.byref(result)))
+    return SigningAlgorithm(result.value)
+@@ {"defaults": [], "name": "reference", "return": "ByteBuffer", "static": false, "types": []}
+"""Exports the opaque reference needed for a future open."""
+return self._output(self._reference_operation)
+@@ {"defaults": [], "name": "public_key", "return": "SigningPublicKey", "static": false, "types": []}
+"""Returns a public-key value independent of this handle."""
+with self._lock:
+    self._ensure_open()
+    return SigningPublicKey.from_der(self.algorithm(), self._output("cs_signing_public_key"))
+@@ {"defaults": [false], "name": "sign", "return": "ByteBuffer", "static": false, "types": ["ByteView"]}
+"""Signs the exact message using the credential's verification policy."""
+@arg0@ = _bytes(@arg0@)
+return self._output("cs_sign", @arg0@, len(@arg0@))
+@@ {"defaults": [], "name": "delete_credential", "return": "void", "static": false, "types": []}
+"""Deletes the system credential where supported and closes this handle on success."""
+with self._lock:
+    self._ensure_open()
+    _checked(getattr(_library(), self._delete_operation)(self._handle))
+    self.close()
+@@ {"defaults": [], "name": "close", "return": "void", "static": false, "types": []}
+"""Releases the local handle."""
+with self._lock:
+    self._finalizer()
+@@ {"defaults": [], "name": "is_open", "return": "bool", "static": false, "types": []}
+with self._lock:
+    return self._finalizer.alive

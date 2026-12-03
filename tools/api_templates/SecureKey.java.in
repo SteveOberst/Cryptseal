@@ -1,0 +1,26 @@
+package io.github.steveoberst.cryptseal;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.function.LongFunction;
+
+/** A local handle to an independently created protected key. */
+public final class SecureKey implements AutoCloseable {
+    private static final byte[] EMPTY = new byte[0];
+    private final NativeHandle owner;
+
+    private SecureKey(long handle) { owner = new NativeHandle(handle, Bindings.api()::close); }
+
+    private static SecureKey wrap(long handle) {
+        try {
+            return new SecureKey(handle);
+        } catch (RuntimeException | Error failure) {
+            Bindings.api().close(handle);
+            throw failure;
+        }
+    }
+
+    private <T> T use(LongFunction<T> operation) { return owner.use(operation); }
+
+@METHODS@
+}

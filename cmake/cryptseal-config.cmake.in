@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+set(cryptseal_RELEASE_VERSION "@CRYPTSEAL_RELEASE_VERSION@")
+include("${CMAKE_CURRENT_LIST_DIR}/cryptseal-targets.cmake")
+check_required_components(cryptseal)

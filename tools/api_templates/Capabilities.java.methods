@@ -1,0 +1,8 @@
+@@ {"defaults": [false], "name": "satisfies", "return": "bool", "static": false, "types": ["KeyPolicy"]}
+return availability == Availability.CANDIDATE && enforced.containsAll(@arg0@.required());
+@@ {"defaults": [], "name": "unknown", "return": "Capability", "static": false, "types": []}
+var result = java.util.EnumSet.allOf(Capability.class);
+result.removeAll(enforced);
+result.removeAll(reported);
+result.removeAll(unavailable);
+return Set.copyOf(result);

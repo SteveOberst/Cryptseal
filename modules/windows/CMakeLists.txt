@@ -1,0 +1,18 @@
+add_library(cryptseal_windows_system INTERFACE)
+target_link_libraries(cryptseal_windows_system INTERFACE
+    bcrypt user32 advapi32 tbs windowsapp crypt32 ncrypt)
+
+add_library(cryptseal_windows_crypto OBJECT src/crypto.cpp)
+cryptseal_native_target(cryptseal_windows_crypto)
+target_link_libraries(cryptseal_windows_crypto PRIVATE cryptseal_backend_contract)
+target_link_libraries(cryptseal_windows_crypto PRIVATE bcrypt crypt32)
+add_library(cryptseal_crypto ALIAS cryptseal_windows_crypto)
+
+add_library(cryptseal_windows_platform OBJECT src/storage.cpp src/storage_tpm.cpp src/tpm_key.cpp
+    src/message_signing.cpp src/hello_signing.cpp src/hello_signing.h)
+cryptseal_native_target(cryptseal_windows_platform)
+target_link_libraries(cryptseal_windows_platform PRIVATE cryptseal_backend_contract)
+target_link_libraries(cryptseal_windows_platform PRIVATE cryptseal_windows_system)
+add_library(cryptseal_platform ALIAS cryptseal_windows_platform)
+set_target_properties(cryptseal_windows_crypto cryptseal_windows_platform
+    PROPERTIES FOLDER Native/Windows)

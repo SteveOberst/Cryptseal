@@ -1,0 +1,27 @@
+package io.github.steveoberst.cryptseal;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.function.LongFunction;
+
+/** A signing-only credential handle, separate from encrypted-data keys. */
+public final class SigningKey implements AutoCloseable {
+    private final NativeHandle owner;
+
+    private SigningKey(long handle) {
+        owner = new NativeHandle(handle, Bindings.api()::signingClose);
+    }
+
+    private static SigningKey wrap(long handle) {
+        try {
+            return new SigningKey(handle);
+        } catch (RuntimeException | Error failure) {
+            Bindings.api().signingClose(handle);
+            throw failure;
+        }
+    }
+
+    private <T> T use(LongFunction<T> operation) { return owner.use(operation); }
+
+@METHODS@
+}

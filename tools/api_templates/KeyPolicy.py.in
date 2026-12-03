@@ -1,0 +1,7 @@
+@dataclass(frozen=True, slots=True)
+class KeyPolicy:
+    """Properties that must be enforced by the concrete key."""
+
+@FIELDS@
+
+@METHODS@

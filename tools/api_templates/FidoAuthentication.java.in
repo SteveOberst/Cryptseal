@@ -1,0 +1,16 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.CS_MAX_PIN;
+import java.util.Objects;
+
+/** Verification for an external FIDO2 operation; never a Windows Hello PIN. */
+public final class FidoAuthentication {
+    private static final FidoAuthentication BUILT_IN = new FidoAuthentication(new byte[0]);
+    private final byte[] pin;
+    private FidoAuthentication(byte[] pin) { this.pin = pin.clone(); }
+
+    byte[] pinBytes() { return pin.clone(); }
+    @Override public String toString() { return "FidoAuthentication(" + (pin.length == 0 ? "built-in UV" : "PIN") + ")"; }
+
+@METHODS@
+}

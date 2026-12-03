@@ -1,0 +1,110 @@
+name: Documentation
+
+on:
+  pull_request:
+    paths: ['docs/**', 'examples/docs/**', 'examples/dependency/**', 'include/**', 'tools/check_docs.py', 'tools/generate*.py', 'tools/cpp_api.py', 'tools/generation.py', 'tools/abi_transport.py', 'tools/api_templates/**', 'python/src/**', 'cmake/public-headers.txt', 'package.json', 'package-lock.json', 'README.md', 'version.txt', '.github/workflows/docs.yml']
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      source_ref:
+        description: Exact source commit or tag to build
+        required: true
+        type: string
+      release_tag:
+        description: Published SDK tag when deploying
+        default: ''
+        type: string
+      deploy:
+        default: false
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Source commit or tag to build
+        default: main
+        required: true
+        type: string
+      release_tag:
+        description: Published SDK tag when deploying
+        required: false
+        type: string
+      deploy:
+        description: Deploy the matching published beta or stable release to GitHub Pages
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      deploy: ${{ steps.context.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Validate the deployment source
+        id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
+          DEPLOY: ${{ github.event_name != 'pull_request' && (github.event_name == 'release' || inputs.deploy) }}
+        run: |
+          set -euo pipefail
+          echo "deploy=$DEPLOY" >> "$GITHUB_OUTPUT"
+          if [[ "$DEPLOY" == true ]]; then
+            test "$RELEASE_TAG" = "v$(tr -d '\r\n' < version.txt)"
+            test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq 'if .isDraft then error("Docs require a published release") else . end'
+          fi
+      - run: npm ci
+      - name: Install the C++ declaration parser
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang
+      - name: Build with VitePress
+        run: CRYPTSEAL_DOCS_BASE="/${GITHUB_REPOSITORY#*/}/" npm run docs:build
+      - name: Check examples, language order, links and anchors
+        run: |
+          python tools/generate_api.py
+          python tools/check_docs.py --site build/vitepress/site --base "/${GITHUB_REPOSITORY#*/}/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documentation-site
+          path: build/vitepress/site
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        if: steps.context.outputs.deploy == 'true'
+        with:
+          path: build/vitepress/site
+
+  deploy:
+    if: needs.build.outputs.deploy == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: documentation-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      - name: Deploy the checked site
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

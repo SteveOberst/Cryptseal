@@ -1,0 +1,39 @@
+@@ {"defaults": [true], "name": "probe", "return": "Preflight", "static": true, "types": ["KeyPolicy"]}
+return Preflight.query(@arg0@, Bindings.api()::signingReportForPolicy);
+@@ {"defaults": [false], "name": "delete_reference", "return": "void", "static": true, "types": ["ByteView"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+Bindings.requireLoaded();
+Bindings.api().signingDeleteReference(@arg0@);
+@@ {"defaults": [true, true], "name": "create", "return": "SigningKey", "static": true, "types": ["std::string_view", "KeyPolicy"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+Objects.requireNonNull(@arg1@, "@arg1@");
+Bindings.requireLoaded();
+return wrap(
+    Bindings.api().signingCreate(@arg0@.getBytes(StandardCharsets.UTF_8), @arg1@.mask()));
+@@ {"defaults": [false, true], "name": "open", "return": "SigningKey", "static": true, "types": ["ByteView", "KeyPolicy"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+Objects.requireNonNull(@arg1@, "@arg1@");
+Bindings.requireLoaded();
+return wrap(Bindings.api().signingOpen(@arg0@, @arg1@.mask()));
+@@ {"defaults": [], "name": "capabilities", "return": "Capabilities", "static": false, "types": []}
+return use(handle -> Capabilities.decode(Bindings.api().signingReport(handle)));
+@@ {"defaults": [], "name": "algorithm", "return": "SigningAlgorithm", "static": false, "types": []}
+return use(h -> SigningAlgorithm.decode(Bindings.api().signingAlgorithm(h)));
+@@ {"defaults": [], "name": "reference", "return": "ByteBuffer", "static": false, "types": []}
+return use(Bindings.api()::signingReference);
+@@ {"defaults": [], "name": "public_key", "return": "SigningPublicKey", "static": false, "types": []}
+return use(handle -> SigningPublicKey.fromDer(
+        SigningAlgorithm.decode(Bindings.api().signingAlgorithm(handle)), Bindings.api().signingPublicKey(handle)));
+@@ {"defaults": [false], "name": "sign", "return": "ByteBuffer", "static": false, "types": ["ByteView"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+return use(h -> Bindings.api().sign(h, @arg0@));
+@@ {"defaults": [], "name": "delete_credential", "return": "void", "static": false, "types": []}
+use(handle -> {
+    Bindings.api().signingDelete(handle);
+    close();
+    return null;
+});
+@@ {"defaults": [], "name": "close", "return": "void", "static": false, "types": []}
+owner.close();
+@@ {"defaults": [], "name": "is_open", "return": "bool", "static": false, "types": []}
+return owner.isOpen();

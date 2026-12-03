@@ -1,0 +1,7 @@
+@dataclass(frozen=True, slots=True)
+class FidoDevice:
+    """A discoverable FIDO2 transport. Probe it before enrollment."""
+
+@FIELDS@
+
+@METHODS@

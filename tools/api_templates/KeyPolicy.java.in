@@ -1,0 +1,12 @@
+package io.github.steveoberst.cryptseal;
+
+import java.util.Set;
+
+/** The properties that must be enforced by an encryption or signing key. */
+public record KeyPolicy(@FIELDS@) {
+    public static final KeyPolicy DEFAULT = new KeyPolicy(Set.of());
+    public KeyPolicy { required = Set.copyOf(required); }
+    int mask() { return Capability.encode(required); }
+
+@METHODS@
+}

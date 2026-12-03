@@ -1,0 +1,55 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.*;
+
+import java.util.Set;
+
+/** Evidence for the properties of a device or a specific key. */
+public record Capabilities(@FIELDS@) {
+    public enum Backend {
+@BACKEND@;
+        private final int code;
+        Backend(int code) { this.code = code; }
+        static Backend decode(int code) {
+            for (var value : values())
+                if (value.code == code)
+                    return value;
+            throw new IllegalArgumentException("Unknown native backend: " + code);
+        }
+    }
+
+    public enum Availability {
+@AVAILABILITY@;
+        private final int code;
+        Availability(int code) { this.code = code; }
+        static Availability decode(int code) {
+            for (var value : values())
+                if (value.code == code)
+                    return value;
+            throw new IllegalArgumentException("Unknown native availability: " + code);
+        }
+    }
+
+    public Capabilities {
+        enforced = Set.copyOf(enforced);
+        reported = Set.copyOf(reported);
+        unavailable = Set.copyOf(unavailable);
+    }
+
+    static Capabilities decode(int[] report) {
+        if (report.length != REPORT_SIZE)
+            throw new IllegalArgumentException("Invalid native report size");
+        return new Capabilities(
+            Backend.decode(report[REPORT_BACKEND]),
+            Availability.decode(report[REPORT_AVAILABILITY]), Status.decode(report[REPORT_REASON]),
+            Capability.decode(report[REPORT_ENFORCED]), Capability.decode(report[REPORT_REPORTED]),
+            Capability.decode(report[REPORT_UNAVAILABLE]), report[REPORT_NATIVE_DETAIL]);
+    }
+
+    static Capabilities unsupported() {
+        return new Capabilities(Backend.NONE, Availability.UNSUPPORTED, Status.UNSUPPORTED,
+                                Set.of(), Set.of(), Set.of(Capability.values()), 0);
+    }
+
+@METHODS@
+}

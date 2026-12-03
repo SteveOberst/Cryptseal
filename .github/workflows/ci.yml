@@ -1,0 +1,242 @@
+name: CI
+
+on:
+  pull_request:
+  # Main pushes run this workflow through release.yml, so its tested artifacts
+  # and release gate share one run instead of building each platform twice.
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to test (all also assembles the distribution)
+        type: choice
+        default: all
+        options: [all, windows-x86_64, macos-aarch64, linux-x86_64]
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Install the C++ declaration parser
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang
+      - run: python tools/generate_api.py --refresh-cpp
+      - run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - run: python tools/check_docs.py
+      - run: python tools/check_repo_hygiene.py
+      - name: Select the platform matrix
+        id: matrix
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          python - <<'PY'
+          import json, os
+          platforms = [
+              dict(runner='windows-2025', native='windows-x86_64', generator='Visual Studio 17 2022'),
+              dict(runner='macos-15', native='macos-aarch64', generator='Ninja'),
+              dict(runner='ubuntu-24.04', native='linux-x86_64', generator='Ninja'),
+          ]
+          selected = os.environ['PLATFORM']
+          matrix = [p for p in platforms if selected in ('all', p['native'])]
+          if not matrix:
+              raise SystemExit('Unknown platform: ' + selected)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('matrix=' + json.dumps(dict(include=matrix)) + '\n')
+          PY
+
+  platform:
+    needs: tooling
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.tooling.outputs.matrix) }}
+    env:
+      CMAKE_GENERATOR: ${{ matrix.generator }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - name: Install Linux native dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libfido2-dev libssl-dev pkg-config ninja-build patchelf clang
+      - name: Check C++ API generation
+        run: |
+          python tools/generate_api.py --refresh-cpp
+          python tools/generate_api.py --refresh-cpp --check
+      - name: Install macOS native dependencies
+        if: runner.os == 'macOS'
+        run: brew install libfido2 pkg-config ninja
+      - name: Record the macOS toolchain
+        if: runner.os == 'macOS'
+        run: |
+          sw_vers
+          uname -m
+          xcrun swift --version
+          xcodebuild -version
+          cmake --version
+          pkg-config --modversion libfido2
+          xcrun swift -e 'import CryptoKit; print("SecureEnclave.isAvailable=\(SecureEnclave.isAvailable)")'
+      - name: Prepare the official Windows libfido2 SDK
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/deps | Out-Null
+          Invoke-WebRequest -Uri https://developers.yubico.com/libfido2/Releases/libfido2-1.17.0-win.zip -OutFile build/deps/fido.zip
+          if ((Get-FileHash build/deps/fido.zip -Algorithm SHA256).Hash -ne (Get-Content tools/libfido2-windows.sha256).Trim()) { throw 'libfido2 SDK digest mismatch' }
+          Expand-Archive build/deps/fido.zip build/deps/sdk
+          'CRYPTSEAL_FIDO2_ROOT=' + "$PWD/build/deps/sdk/libfido2-1.17.0-win" >> $env:GITHUB_ENV
+      - name: Configure CMake and test the native library
+        run: |
+          cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCRYPTSEAL_BUILD_JVM=ON -DCRYPTSEAL_BUILD_EXAMPLES=ON "-DCRYPTSEAL_FIDO2_ROOT=${CRYPTSEAL_FIDO2_ROOT:-}"
+          cmake --build build/ci --config Release --parallel
+          ctest --test-dir build/ci -C Release --output-on-failure --output-junit results.xml
+      - name: Require macOS Swift and signing test registration
+        if: runner.os == 'macOS'
+        run: |
+          ctest --test-dir build/ci -C Release --show-only=json-v1 > build/ci/registered-tests.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          tests = {test['name'] for test in json.loads(Path('build/ci/registered-tests.json').read_text())['tests']}
+          required = {'cryptseal.macos-swift', 'cryptseal.macos-simulated', 'cryptseal.signing', 'cryptseal.cpp', 'cryptseal.docs-native'}
+          if not required <= tests:
+              raise SystemExit('Missing required macOS tests: ' + ', '.join(sorted(required - tests)))
+          PY
+      - name: Test FIDO2 storage with the virtual CTAP authenticator
+        if: runner.os == 'Linux'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          python tools/fido2/run_virtual.py
+      - name: Upload virtual FIDO2 test results
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: virtual-fido2-${{ matrix.native }}
+          path: build/fido2-virtual/integration.log
+          if-no-files-found: ignore
+      - name: Stage native SDKs and build both JVM bindings
+        run: |
+          cmake --install build/ci --config Release --prefix build/installed --component native
+          cmake --install build/ci --config Release --prefix build/jvm-natives --component jvm
+          cmake --install build/ci --config Release --prefix build/jvm-fixture --component test-fixture
+          bash jvm/gradlew -p jvm --no-daemon check assemble :jna:writeRuntimeClasspath documentationToolchain
+          python tools/generate_jna.py --check
+      - name: Verify the installed C and C++ SDK as an independent consumer
+        run: |
+          cmake -S tests/consumer -B build/consumer -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$GITHUB_WORKSPACE/build/installed"
+          cmake --build build/consumer --config Release --parallel
+          ctest --test-dir build/consumer -C Release --output-on-failure
+      - name: Build and verify the Python wheel and JVM package
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then export MACOSX_DEPLOYMENT_TARGET=12.0; fi
+          python -m pip wheel . --no-deps --wheel-dir dist -C "cmake.define.CRYPTSEAL_FIDO2_ROOT=${CRYPTSEAL_FIDO2_ROOT:-}"
+          python -m pip install --no-deps --target build/installed-python dist/*.whl
+          version=$(tr -d '\r\n' < version.txt)
+          args=(--jar "jvm/build/libs/cryptseal-$version.jar" --python-package build/installed-python --work build/python-fixture)
+          args+=(--fixture build/jvm-fixture)
+          python tests/run_binding_checks.py "${args[@]}"
+          python tests/run_binding_checks.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
+      - name: Compile and run the documentation examples
+        run: |
+          version=$(tr -d '\r\n' < version.txt)
+          args=(--jar "jvm/build/libs/cryptseal-$version.jar" --python-package build/installed-python)
+          args+=(--fixture build/jvm-fixture --work build/doc-examples)
+          args+=(--kotlin-compiler-dir "$(cat jvm/build/documentation-toolchain.txt)")
+          python tests/run_doc_examples.py "${args[@]}"
+          python tests/run_doc_examples.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
+      - name: Audit the macOS packages
+        if: runner.os == 'macOS'
+        run: |
+          python tests/macos_packages.py build/installed/lib build/jvm-natives/META-INF/cryptseal/macos-aarch64 build/installed-python/cryptseal
+      - name: Test the macOS composition through simulated Secure Enclave keys
+        if: runner.os == 'macOS'
+        run: |
+          version=$(tr -d '\r\n' < version.txt)
+          args=(--library build/ci/macos-tests/lib/libcryptseal.dylib --work build/macos-simulation)
+          args+=(--jar "jvm/build/libs/cryptseal-$version.jar")
+          args+=(--kotlin-compiler-dir "$(cat jvm/build/documentation-toolchain.txt)")
+          python tests/run_macos_simulated.py "${args[@]}"
+          python tests/run_macos_simulated.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
+      - name: Package the tested platform SDKs
+        run: python tools/package_release.py --platform "${{ matrix.native }}" --native-dir build/installed --wheel-dir dist --output build/packages --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-${{ matrix.native }}
+          path: |
+            build/ci/results.xml
+            build/ci/Testing/Temporary/*.log
+            build/ci/CMakeFiles/CMakeConfigureLog.yaml
+            build/ci/macos-tests/checks/**/device/events.jsonl
+            build/macos-simulation/**/device/events.jsonl
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jni-${{ matrix.native }}
+          path: build/jvm-natives/META-INF
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-${{ matrix.native }}
+          path: build/packages/*
+          if-no-files-found: error
+
+  distribution-jar:
+    if: inputs.platform == '' || inputs.platform == 'all'
+    runs-on: ubuntu-24.04
+    needs: [platform, tooling]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: jni-*
+          path: build/jvm-natives/META-INF
+          merge-multiple: true
+      - name: Assemble separate SDK and JNA release artifacts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang
+          bash jvm/gradlew -p jvm --no-daemon check releaseJars
+          python tools/package_release.py package-jvm --jar-dir jvm/build/libs --jna-jar-dir jvm/jna/build/libs --output build/packages --commit "$GITHUB_SHA"
+      - name: Resolve release dependencies with the documented Gradle example
+        run: python tests/run_dependency_checks.py --assets build/packages --work build/dependency-consumer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jvm-distribution
+          path: build/packages/*
+          if-no-files-found: error

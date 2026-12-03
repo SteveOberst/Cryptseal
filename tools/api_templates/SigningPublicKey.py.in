@@ -1,0 +1,12 @@
+@dataclass(frozen=True, slots=True)
+class SigningPublicKey:
+    """An algorithm and validated DER public key, independent of a credential."""
+    _algorithm: SigningAlgorithm
+    _der: bytes
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_algorithm", SigningAlgorithm(self._algorithm))
+        der = _bytes(self._der)
+        _checked(_library().cs_signing_public_key_validate(int(self._algorithm), der, len(der)))
+
+@METHODS@

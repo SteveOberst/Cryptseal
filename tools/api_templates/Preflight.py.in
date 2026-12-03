@@ -1,0 +1,7 @@
+@dataclass(frozen=True, slots=True)
+class Preflight:
+    """A policy-specific enrollment assessment, never proof about a key."""
+
+@FIELDS@
+
+@METHODS@

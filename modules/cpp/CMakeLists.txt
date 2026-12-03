@@ -1,0 +1,5 @@
+add_library(cryptseal_cpp INTERFACE)
+add_library(cryptseal::cpp ALIAS cryptseal_cpp)
+target_compile_features(cryptseal_cpp INTERFACE cxx_std_20)
+target_link_libraries(cryptseal_cpp INTERFACE cryptseal)
+set_target_properties(cryptseal_cpp PROPERTIES EXPORT_NAME cpp FOLDER Native/C++)

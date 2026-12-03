@@ -1,0 +1,101 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'io.github.steveoberst'
+version = file('../version.txt').text.trim()
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+def nativeDir = providers.gradleProperty('cryptsealNativeDir')
+        .map { file(it) }.orElse(file('../build/jvm-natives'))
+def generatedSdk = layout.buildDirectory.dir('generated/sdk')
+
+sourceSets.main.resources.srcDir(nativeDir)
+sourceSets.main.java.srcDir(generatedSdk.map { it.dir('jvm/java') })
+
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.withType(Jar).configureEach {
+    from('../LICENSE') { into 'META-INF' }
+    from('../THIRD_PARTY_NOTICES.md') { into 'META-INF' }
+    from('../third_party/licenses') { into 'META-INF/licenses' }
+}
+
+tasks.named('sourcesJar') {
+    exclude('META-INF/cryptseal/**')
+    from('../include') { into 'native/include' }
+    from('../modules') {
+        into 'native/modules'
+        exclude('**/tests/**')
+    }
+    from('src/main/cpp') { into 'native/jni' }
+    from(generatedSdk.map { it.dir('jni') }) { into 'native/jni' }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+
+tasks.register('verifyDistributionNatives') {
+    doLast {
+        for (def path : ['windows-x86_64/cryptseal.dll', 'macos-aarch64/libcryptseal.dylib', 'linux-x86_64/libcryptseal.so']) {
+            def asset = new File(nativeDir.get(), 'META-INF/cryptseal/' + path)
+            if (!asset.isFile()) throw new GradleException("Missing release native: ${asset}")
+        }
+    }
+}
+
+tasks.register('releaseJars') {
+    dependsOn tasks.named('verifyDistributionNatives'), tasks.named('assemble')
+}
+
+tasks.named('assemble') { dependsOn ':jna:assemble' }
+tasks.named('check') { dependsOn ':jna:check' }
+
+tasks.register('verifyAbiValues', Exec) {
+    dependsOn tasks.named('generateApi')
+    workingDir projectDir.parentFile
+    inputs.dir(file('../include/cryptseal'))
+    inputs.file(file('../tools/generate_abi_values.py'))
+    commandLine providers.gradleProperty('cryptsealPython').getOrElse('python'), 'tools/generate_abi_values.py',
+            '--check', '--output-dir', generatedSdk.get().asFile.absolutePath
+}
+tasks.named('compileJava') { dependsOn tasks.named('verifyAbiValues') }
+
+tasks.register('generateApi', Exec) {
+    workingDir projectDir.parentFile
+    inputs.dir(file('../include/cryptseal'))
+    inputs.dir(file('../tools/api_templates'))
+    inputs.dir(file('../python/src/cryptseal'))
+    inputs.files(file('../tools/generate_api.py'), file('../tools/cpp_api.py'),
+            file('../tools/abi_transport.py'), file('../tools/generation.py'),
+            file('../tools/generate_abi_values.py'))
+    outputs.dir(generatedSdk)
+    commandLine providers.gradleProperty('cryptsealPython').getOrElse('python'), 'tools/generate_api.py',
+            '--output-dir', generatedSdk.get().asFile.absolutePath
+}
+tasks.named('compileJava') { dependsOn tasks.named('generateApi') }
+tasks.named('sourcesJar') { dependsOn tasks.named('generateApi') }
+tasks.named('javadoc') { dependsOn tasks.named('generateApi') }
+
+tasks.register('documentationToolchain') {
+    def destination = layout.buildDirectory.file('documentation-toolchain.txt')
+    inputs.property('gradleHome', gradle.gradleHomeDir.absolutePath)
+    outputs.file(destination)
+    doLast {
+        destination.get().asFile.text = new File(gradle.gradleHomeDir, 'lib').absolutePath
+    }
+}

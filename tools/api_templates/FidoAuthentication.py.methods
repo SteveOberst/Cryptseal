@@ -1,0 +1,6 @@
+@@ {"defaults": [], "name": "built_in_uv", "return": "FidoAuthentication", "static": true, "types": []}
+return cls()
+@@ {"defaults": [false], "name": "with_pin", "return": "FidoAuthentication", "static": true, "types": ["ByteView"]}
+if not @arg0@:
+    raise ValueError("authenticator PIN cannot be empty")
+return cls(@arg0@)

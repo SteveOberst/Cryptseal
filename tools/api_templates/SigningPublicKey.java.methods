@@ -1,0 +1,15 @@
+@@ {"defaults": [false, false], "name": "from_der", "return": "SigningPublicKey", "static": true, "types": ["SigningAlgorithm", "ByteView"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+Objects.requireNonNull(@arg1@, "@arg1@");
+Bindings.requireLoaded();
+byte[] copy = @arg1@.clone();
+Bindings.api().validateSigningPublicKey(@arg0@.code(), copy);
+return new SigningPublicKey(@arg0@, copy);
+@@ {"defaults": [], "name": "algorithm", "return": "SigningAlgorithm", "static": false, "types": []}
+return algorithm;
+@@ {"defaults": [], "name": "export_der", "return": "ByteBuffer", "static": false, "types": []}
+return der.clone();
+@@ {"defaults": [false, false], "name": "verify", "return": "bool", "static": false, "types": ["ByteView", "ByteView"]}
+Objects.requireNonNull(@arg0@, "@arg0@");
+Objects.requireNonNull(@arg1@, "@arg1@");
+return Bindings.api().verifySignature(algorithm.code(), der, @arg0@, @arg1@);

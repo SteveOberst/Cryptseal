@@ -1,0 +1,75 @@
+plugins {
+    id 'java-library'
+}
+
+group = rootProject.group
+version = rootProject.version
+base { archivesName = 'cryptseal-jna' }
+
+repositories { mavenCentral() }
+dependencyLocking { lockAllConfigurations() }
+
+dependencies {
+    api project(':')
+    api 'net.java.dev.jna:jna:5.18.1'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/java'))
+sourceSets.main.java.srcDir(rootProject.layout.buildDirectory.dir('generated/sdk/jna/java'))
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.compilerArgs.addAll(['-Xlint:all', '-Werror'])
+}
+tasks.withType(Javadoc).configureEach {
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.withType(Jar).configureEach {
+    from('../../LICENSE') { into 'META-INF' }
+    from('../../THIRD_PARTY_NOTICES.md') { into 'META-INF' }
+}
+
+tasks.register('generateBindings', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    inputs.dir(rootProject.file('../include/cryptseal'))
+    inputs.file(rootProject.file('../cmake/public-headers.txt'))
+    inputs.files(rootProject.files('../tools/generate_jna.py', '../tools/generate_abi_values.py',
+            '../tools/jnaerator.args', '../tools/jnaerator.sha256'))
+    inputs.dir(rootProject.file('../tools/jna/include'))
+    outputs.dir(layout.buildDirectory.dir('generated/java'))
+    commandLine providers.gradleProperty('cryptsealPython').getOrElse('python'), 'tools/generate_jna.py',
+            '--java', javaToolchains.launcherFor(java.toolchain).get().executablePath.asFile.absolutePath
+}
+tasks.named('compileJava') { dependsOn tasks.named('generateBindings'), rootProject.tasks.named('generateApi') }
+tasks.named('sourcesJar') { dependsOn tasks.named('generateBindings'), rootProject.tasks.named('generateApi') }
+tasks.named('javadoc') { dependsOn tasks.named('generateBindings'), rootProject.tasks.named('generateApi') }
+
+tasks.register('writeRuntimeClasspath') {
+    dependsOn tasks.named('jar'), rootProject.tasks.named('jar')
+    inputs.property('runtimePaths', providers.provider {
+        ([tasks.named('jar').get().archiveFile.get().asFile] + configurations.runtimeClasspath.files)
+                .collect { it.absolutePath }.join(File.pathSeparator)
+    })
+    outputs.file(layout.buildDirectory.file('runtime-classpath.txt'))
+    doLast {
+        def jars = [tasks.named('jar').get().archiveFile.get().asFile] + configurations.runtimeClasspath.files
+        layout.buildDirectory.file('runtime-classpath.txt').get().asFile.text = jars.collect { it.absolutePath }.join(File.pathSeparator)
+    }
+}
+
+tasks.register('verifyGeneratedAbi', JavaExec) {
+    dependsOn tasks.named('jar'), rootProject.tasks.named('jar')
+    classpath = files(tasks.named('jar').flatMap { it.archiveFile }) + configurations.runtimeClasspath
+    mainClass = rootProject.file('../tests/jvm/JnaLayout.java').absolutePath
+}
+tasks.named('check') { dependsOn tasks.named('verifyGeneratedAbi') }

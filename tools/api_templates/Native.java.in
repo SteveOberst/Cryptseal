@@ -1,0 +1,21 @@
+package io.github.steveoberst.cryptseal;
+
+import io.github.steveoberst.cryptseal.internal.NativeLibrary;
+
+final class Native {
+    private static final boolean LOADED = load();
+
+    private Native() {}
+
+    static boolean loaded() { return LOADED; }
+
+    private static boolean load() {
+        var library = NativeLibrary.extract();
+        if (library == null) return false;
+        System.load(library.toString());
+        if (abiVersion() != io.github.steveoberst.cryptseal.internal.NativeValues.CS_ABI_VERSION) throw new UnsatisfiedLinkError("Cryptseal ABI version mismatch");
+        return true;
+    }
+    private static native int abiVersion();
+@DECLARATIONS@
+}

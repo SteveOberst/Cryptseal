@@ -1,0 +1,7 @@
+@dataclass(frozen=True, slots=True)
+class Capabilities:
+    """The available backend and the evidence for its capability claims."""
+
+@FIELDS@
+
+@METHODS@

@@ -1,0 +1,4 @@
+@@ {"defaults": [], "name": "can_create", "return": "bool", "static": false, "types": []}
+return capabilities.availability() == Capabilities.Availability.CANDIDATE;
+@@ {"defaults": [], "name": "requires_key_assessment", "return": "bool", "static": false, "types": []}
+return canCreate() && !capabilities.satisfies(policy);

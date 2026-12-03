@@ -1,0 +1,12 @@
+@dataclass(frozen=True, slots=True)
+class FidoAuthentication:
+    """External-authenticator verification; never a Windows Hello PIN."""
+    _pin: bytes = field(default=b"", repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self._pin, bytes):
+            raise TypeError("authenticator PIN must be bytes")
+        if len(self._pin) > _values.CS_MAX_PIN or b"\0" in self._pin:
+            raise ValueError("authenticator PIN exceeds its limit or contains NUL")
+
+@METHODS@

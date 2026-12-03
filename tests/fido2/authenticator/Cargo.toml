@@ -1,0 +1,12 @@
+[package]
+name = "cryptseal-virtual-ctap-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+pqkey-ctap = { git = "https://github.com/rainzhang05/SoftwareAuthenticator", rev = "1264adeec8df32d0d901ba0b9f223d52ed7de22c" }
+ciborium = "0.2.2"
+
+[profile.release]
+debug = false

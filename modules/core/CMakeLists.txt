@@ -1,0 +1,15 @@
+add_library(cryptseal_backend_contract INTERFACE)
+target_include_directories(cryptseal_backend_contract INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_compile_features(cryptseal_backend_contract INTERFACE cxx_std_20)
+
+add_library(cryptseal_abi_support OBJECT src/abi_support.cpp)
+cryptseal_native_target(cryptseal_abi_support)
+target_link_libraries(cryptseal_abi_support PRIVATE cryptseal_backend_contract)
+
+add_library(cryptseal_core OBJECT src/storage.cpp src/storage_abi.cpp)
+cryptseal_native_target(cryptseal_core)
+target_link_libraries(cryptseal_core PRIVATE cryptseal_backend_contract)
+add_library(cryptseal_signing_core OBJECT src/signing.cpp src/signing_abi.cpp)
+cryptseal_native_target(cryptseal_signing_core)
+target_link_libraries(cryptseal_signing_core PRIVATE cryptseal_backend_contract)
+set_target_properties(cryptseal_abi_support cryptseal_core cryptseal_signing_core PROPERTIES FOLDER Native/Core)

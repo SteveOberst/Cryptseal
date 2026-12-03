@@ -1,0 +1,16 @@
+class SigningKey(_KeyHandle):
+    """A signing-only handle, separate from encrypted-data keys."""
+
+    _probe_operation = "cs_signing_probe_for_policy"
+    _create_operation = "cs_signing_key_create"
+    _open_operation = "cs_signing_key_open"
+    _delete_reference_operation = "cs_signing_key_delete_reference"
+    _close_operation = "cs_signing_key_close"
+    _report_operation = "cs_signing_key_capabilities"
+    _reference_operation = "cs_signing_key_reference"
+    _delete_operation = "cs_signing_key_delete"
+
+    def __init__(self) -> None:
+        raise TypeError("Use SigningKey.create() or SigningKey.open()")
+
+@METHODS@

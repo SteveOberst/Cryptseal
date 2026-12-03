@@ -1,0 +1,17 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.*;
+
+/** Standard signature encoding and SHA-256 digest used by a signing credential. */
+public enum SigningAlgorithm {
+@MEMBERS@;
+    private final int code;
+    SigningAlgorithm(int code) { this.code = code; }
+    public int code() { return code; }
+    static SigningAlgorithm decode(int code) {
+        for (var value : values())
+            if (value.code == code)
+                return value;
+        throw new IllegalArgumentException("Unknown signing algorithm: " + code);
+    }
+}

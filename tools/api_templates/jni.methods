@@ -1,0 +1,243 @@
+@@ {"name": "signingReference", "return": "byte[]", "types": ["long"]}
+return jni<jbyteArray>(env, [&] {
+    NativeBuffer output;
+    check(cs_signing_key_reference(reinterpret_cast<cs_signing_key*>(static_cast<uintptr_t>(@arg0@)), &output.buffer));
+    return output.java(env);
+});
+@@ {"name": "signingPublicKey", "return": "byte[]", "types": ["long"]}
+return jni<jbyteArray>(env, [&] {
+    NativeBuffer output;
+    check(cs_signing_public_key(reinterpret_cast<cs_signing_key*>(static_cast<uintptr_t>(@arg0@)), &output.buffer));
+    return output.java(env);
+});
+@@ {"name": "abiVersion", "return": "int", "types": []}
+return static_cast<jint>(cs_abi_version());
+@@ {"name": "report", "return": "int[]", "types": ["long"]}
+return jni<jintArray>(env, [&] {
+    cs_capabilities report;
+    check(@arg0@ == 0 ? cs_probe(&report) : cs_key_capabilities(key(@arg0@), &report));
+    const auto results = report_values(report);
+    const auto size = static_cast<jsize>(results.size());
+    auto result = env->NewIntArray(size);
+    if (result)
+        env->SetIntArrayRegion(result, 0, size, results.data());
+    return result;
+});
+@@ {"name": "reportForPolicy", "return": "int[]", "types": ["int"]}
+return jni<jintArray>(env, [&] {
+    cs_capabilities report{};
+    check(cs_probe_for_policy(static_cast<uint32_t>(@arg0@), &report));
+    const auto results = report_values(report);
+    const auto size = static_cast<jsize>(results.size());
+    auto result = env->NewIntArray(size);
+    if (result) env->SetIntArrayRegion(result, 0, size, results.data());
+    return result;
+});
+@@ {"name": "deleteReference", "return": "void", "types": ["byte[]"]}
+const auto status = jni<jint>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_REFERENCE);
+    check(cs_key_delete_reference(input.bytes.data(), input.bytes.size()));
+    return 0;
+});
+if (!env->ExceptionCheck() && status != 0) raise(env, static_cast<cs_status>(status));
+@@ {"name": "fidoDevices", "return": "String[]", "types": []}
+return jni<jobjectArray>(env, [&] {
+    NativeBuffer result;
+    check(cs_fido_devices(&result.buffer));
+    std::vector<std::pair<size_t, size_t>> paths;
+    size_t start = 0;
+    while (start < result.buffer.size) {
+        size_t end = start;
+        while (end < result.buffer.size && result.buffer.data[end] != 0)
+            ++end;
+        require(end < result.buffer.size, CS_PLATFORM_ERROR);
+        if (end != start)
+            paths.emplace_back(start, end - start);
+        start = end + 1;
+    }
+    auto string_class = env->FindClass("java/lang/String");
+    if (!string_class)
+        return static_cast<jobjectArray>(nullptr);
+    auto array = env->NewObjectArray(static_cast<jsize>(paths.size()), string_class, nullptr);
+    if (!array)
+        return static_cast<jobjectArray>(nullptr);
+    for (size_t i = 0; i < paths.size(); ++i) {
+        const auto [offset, size] = paths[i];
+        auto path =
+            javaString(env, reinterpret_cast<const char *>(result.buffer.data + offset), size);
+        if (!path)
+            return static_cast<jobjectArray>(nullptr);
+        env->SetObjectArrayElement(array, static_cast<jsize>(i), path);
+        env->DeleteLocalRef(path);
+        if (env->ExceptionCheck())
+            return static_cast<jobjectArray>(nullptr);
+    }
+    return array;
+});
+@@ {"name": "fidoProbe", "return": "int[]", "types": ["String", "int"]}
+return jni<jintArray>(env, [&] {
+    const auto path = utf8(env, @arg0@);
+    cs_capabilities report;
+    check(cs_fido_probe_for_policy(path.c_str(), static_cast<uint32_t>(@arg1@), &report));
+    const auto results = report_values(report);
+    const auto size = static_cast<jsize>(results.size());
+    auto result = env->NewIntArray(size);
+    if (result)
+        env->SetIntArrayRegion(result, 0, size, results.data());
+    return result;
+});
+@@ {"name": "fidoCreate", "return": "long", "types": ["String", "byte[]", "byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    const auto path = utf8(env, @arg0@);
+    Input name;
+    name.read(env, @arg1@, CS_MAX_LABEL);
+    Input secret(true);
+    secret.read(env, @arg2@, CS_MAX_PIN);
+    cs_key *value = nullptr;
+    check(cs_fido_create(path.c_str(), name.bytes.data(), name.bytes.size(),
+                         secret.bytes.data(), secret.bytes.size(),
+                         static_cast<uint32_t>(@arg3@), &value));
+    return handle(value);
+});
+@@ {"name": "fidoOpen", "return": "long", "types": ["String", "byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    const auto path = utf8(env, @arg0@);
+    Input input;
+    input.read(env, @arg1@, CS_MAX_REFERENCE);
+    cs_key *value = nullptr;
+    check(cs_fido_open(path.c_str(), input.bytes.data(), input.bytes.size(),
+                       static_cast<uint32_t>(@arg2@), &value));
+    return handle(value);
+});
+@@ {"name": "create", "return": "long", "types": ["byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_LABEL);
+    cs_key *value = nullptr;
+    check(cs_key_create_named(input.bytes.data(), input.bytes.size(),
+                              static_cast<uint32_t>(@arg1@), &value));
+    return handle(value);
+});
+@@ {"name": "open", "return": "long", "types": ["byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_REFERENCE);
+    cs_key *value = nullptr;
+    check(cs_key_open(input.bytes.data(), input.bytes.size(), static_cast<uint32_t>(@arg1@),
+                      &value));
+    return handle(value);
+});
+@@ {"name": "reference", "return": "byte[]", "types": ["long"]}
+return jni<jbyteArray>(env, [&] {
+    NativeBuffer result;
+    check(cs_key_reference(key(@arg0@), &result.buffer));
+    return result.java(env);
+});
+@@ {"name": "protect", "return": "byte[]", "types": ["long", "byte[]", "byte[]"]}
+return transform(env, @arg0@, @arg1@, @arg2@, true);
+@@ {"name": "unprotect", "return": "byte[]", "types": ["long", "byte[]", "byte[]"]}
+return transform(env, @arg0@, @arg1@, @arg2@, false);
+@@ {"name": "protectWithPin", "return": "byte[]", "types": ["long", "byte[]", "byte[]", "byte[]"]}
+return transformWithPin(env, @arg0@, @arg1@, @arg2@, @arg3@, true);
+@@ {"name": "unprotectWithPin", "return": "byte[]", "types": ["long", "byte[]", "byte[]", "byte[]"]}
+return transformWithPin(env, @arg0@, @arg1@, @arg2@, @arg3@, false);
+@@ {"name": "checkGate", "return": "void", "types": ["long"]}
+const auto status = cs_key_check_gate(key(@arg0@));
+raise(env, status, cs_last_native_detail());
+@@ {"name": "delete", "return": "void", "types": ["long"]}
+const auto status = cs_key_delete(key(@arg0@));
+raise(env, status, cs_last_native_detail());
+@@ {"name": "close", "return": "void", "types": ["long"]}
+cs_key_close(key(@arg0@));
+@@ {"name": "signingReport", "return": "int[]", "types": ["long"]}
+return jni<jintArray>(env, [&] {
+    cs_capabilities report{};
+    auto *signing_key = reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@));
+    check(@arg0@ == 0 ? cs_signing_probe(&report)
+                     : cs_signing_key_capabilities(signing_key, &report));
+    const auto results = report_values(report);
+    const auto size = static_cast<jsize>(results.size());
+    auto result = env->NewIntArray(size);
+    if (result)
+        env->SetIntArrayRegion(result, 0, size, results.data());
+    return result;
+});
+@@ {"name": "signingReportForPolicy", "return": "int[]", "types": ["int"]}
+return jni<jintArray>(env, [&] {
+    cs_capabilities report{};
+    check(cs_signing_probe_for_policy(static_cast<uint32_t>(@arg0@), &report));
+    const auto values = report_values(report);
+    auto result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+});
+@@ {"name": "signingDeleteReference", "return": "void", "types": ["byte[]"]}
+jni<jint>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_REFERENCE);
+    check(cs_signing_key_delete_reference(input.bytes.data(), input.bytes.size()));
+    return 0;
+});
+@@ {"name": "validateSigningPublicKey", "return": "void", "types": ["int", "byte[]"]}
+jni<jint>(env, [&] {
+    Input input;
+    input.read(env, @arg1@, CS_MAX_PUBLIC_KEY);
+    check(cs_signing_public_key_validate(static_cast<uint32_t>(@arg0@), input.bytes.data(), input.bytes.size()));
+    return 0;
+});
+@@ {"name": "signingCreate", "return": "long", "types": ["byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_LABEL);
+    cs_signing_key *value = nullptr;
+    check(cs_signing_key_create(input.bytes.data(), input.bytes.size(),
+                                static_cast<uint32_t>(@arg1@), &value));
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(value));
+});
+@@ {"name": "signingOpen", "return": "long", "types": ["byte[]", "int"]}
+return jni<jlong>(env, [&] {
+    Input input;
+    input.read(env, @arg0@, CS_MAX_REFERENCE);
+    cs_signing_key *value = nullptr;
+    check(cs_signing_key_open(input.bytes.data(), input.bytes.size(),
+                              static_cast<uint32_t>(@arg1@), &value));
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(value));
+});
+@@ {"name": "signingAlgorithm", "return": "int", "types": ["long"]}
+return jni<jint>(env, [&] {
+    uint32_t algorithm{};
+    check(cs_signing_key_algorithm(
+        reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@)), &algorithm));
+    return static_cast<jint>(algorithm);
+});
+@@ {"name": "sign", "return": "byte[]", "types": ["long", "byte[]"]}
+return jni<jbyteArray>(env, [&] {
+    Input message(true);
+    message.read(env, @arg1@, CS_MAX_PAYLOAD);
+    NativeBuffer output;
+    check(cs_sign(reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@)),
+                  message.bytes.data(), message.bytes.size(), &output.buffer));
+    return output.java(env);
+});
+@@ {"name": "verifySignature", "return": "boolean", "types": ["int", "byte[]", "byte[]", "byte[]"]}
+return jni<jboolean>(env, [&] {
+    Input public_input, signed_input, message_input(true);
+    public_input.read(env, @arg1@, CS_MAX_PUBLIC_KEY);
+    signed_input.read(env, @arg3@, CS_MAX_SIGNATURE);
+    message_input.read(env, @arg2@, CS_MAX_PAYLOAD);
+    const auto status = cs_verify(static_cast<uint32_t>(@arg0@), public_input.bytes.data(),
+                                  public_input.bytes.size(), message_input.bytes.data(),
+                                  message_input.bytes.size(), signed_input.bytes.data(),
+                                  signed_input.bytes.size());
+    if (status == CS_INVALID_SIGNATURE)
+        return static_cast<jboolean>(JNI_FALSE);
+    check(status);
+    return static_cast<jboolean>(JNI_TRUE);
+});
+@@ {"name": "signingDelete", "return": "void", "types": ["long"]}
+const auto status =
+    cs_signing_key_delete(reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@)));
+raise(env, status, cs_last_native_detail());
+@@ {"name": "signingClose", "return": "void", "types": ["long"]}
+cs_signing_key_close(reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@)));

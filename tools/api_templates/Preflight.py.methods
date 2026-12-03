@@ -1,0 +1,4 @@
+@@ {"defaults": [], "name": "can_create", "return": "bool", "static": false, "types": []}
+return self.capabilities.availability == Availability.CANDIDATE
+@@ {"defaults": [], "name": "requires_key_assessment", "return": "bool", "static": false, "types": []}
+return self.can_create() and not self.capabilities.satisfies(self.policy)
