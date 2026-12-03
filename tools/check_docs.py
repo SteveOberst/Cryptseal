@@ -10,6 +10,9 @@ from generate_abi_values import contract
 from generate_api import outputs as api_outputs
 
 ROOT = Path(__file__).resolve().parents[1]
+PROJECT_DOCUMENTS = ('README.md', 'THIRD_PARTY_NOTICES.md')
+DOCS_HOST = 'steveoberst.github.io'
+DOCS_BASE = '/Cryptseal/'
 PRIORITY = {'C': 0, 'C / C++': 0, 'C++': 1, 'Python': 2,
             'Java': 3, 'Java / Kotlin': 3, 'Kotlin': 4}
 
@@ -78,10 +81,16 @@ def sources():
     print(f'Checked language order, {count} source imports, {len(functions)} ABI functions and statuses')
 
 
+def markdown_links(path):
+    # Match destinations independently so badge images and their enclosing
+    # release/license links are both checked.
+    return re.findall(r'\]\(([^\s)]+)\)', path.read_text(encoding='utf-8'))
+
+
 def project_links():
-    for name in ('README.md', 'THIRD_PARTY_NOTICES.md'):
+    for name in PROJECT_DOCUMENTS:
         path = ROOT/name
-        for target in re.findall(r'!?\[[^\]]*]\(([^\s)]+)\)', path.read_text(encoding='utf-8')):
+        for target in markdown_links(path):
             url = urlsplit(target)
             if url.scheme or url.netloc or not url.path:
                 continue
@@ -115,13 +124,23 @@ def links(site, base):
     pages = {path.resolve(): Page(path) for path in site.rglob('*.html')}
     if not pages:
         raise ValueError(f'No built pages in {site}')
-    for path, page in pages.items():
-        for link in page.links:
+    targets = [(path, page.links) for path, page in pages.items()]
+    targets.extend((ROOT / name, markdown_links(ROOT / name))
+                   for name in PROJECT_DOCUMENTS)
+    for path, page_links in targets:
+        for link in page_links:
             url = urlsplit(link)
-            if url.scheme or url.netloc:
+            own_site = url.hostname == DOCS_HOST
+            if (url.scheme or url.netloc) and not own_site:
+                continue
+            if not own_site and path not in pages:
                 continue
             name = unquote(url.path)
-            if name.startswith('/') and base != '/':
+            if own_site:
+                if not name.startswith(DOCS_BASE):
+                    raise ValueError(f'{path}: link outside documentation: {link}')
+                name = '/' + name.removeprefix(DOCS_BASE)
+            elif name.startswith('/') and base != '/':
                 if not name.startswith(base):
                     raise ValueError(f'{path}: link outside site base: {link}')
                 name = '/' + name.removeprefix(base)
@@ -135,7 +154,8 @@ def links(site, base):
                 raise ValueError(f'{path}: broken local link: {link}')
             if url.fragment and dest in pages and unquote(url.fragment) not in pages[dest].ids:
                 raise ValueError(f'{path}: broken anchor: {link}')
-    print(f'Checked local links, assets and anchors in {len(pages)} HTML pages')
+    print(f'Checked links, assets and anchors in {len(pages)} HTML pages'
+          ' and absolute documentation links in project guides')
 
 
 if __name__ == '__main__':
