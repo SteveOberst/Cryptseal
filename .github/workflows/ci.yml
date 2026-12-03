@@ -85,6 +85,25 @@ jobs:
       - name: Install Linux native dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libfido2-dev libssl-dev pkg-config ninja-build patchelf clang
+      - name: Select the Windows build toolchain for API generation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $installation = & $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $installation) { throw 'Visual Studio 2022 C++ tools are required' }
+          $vcvars = Join-Path $installation 'VC/Auxiliary/Build/vcvars64.bat'
+          $command = 'call "' + $vcvars + '" >nul && set'
+          $variables = & $env:ComSpec /d /c $command
+          if ($LASTEXITCODE -ne 0) { throw 'Could not initialize the Visual Studio 2022 environment' }
+          # Clang must parse the same STL as the CMake generator. Runner images
+          # can also contain newer VS installations that Clang discovers first.
+          $selected = @('INCLUDE', 'LIB', 'LIBPATH', 'VCToolsInstallDir', 'VCINSTALLDIR', 'VSINSTALLDIR', 'WindowsSdkDir', 'WindowsSDKVersion', 'UniversalCRTSdkDir', 'UCRTVersion')
+          foreach ($line in $variables) {
+            $name, $value = $line -split '=', 2
+            if ($name -in $selected) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+          Write-Host "API generation and CMake use $installation"
       - name: Check C++ API generation
         run: |
           python tools/generate_api.py --refresh-cpp
