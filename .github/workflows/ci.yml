@@ -47,7 +47,7 @@ jobs:
           python - <<'PY'
           import json, os
           platforms = [
-              dict(runner='windows-2025', native='windows-x86_64', generator='Visual Studio 17 2022'),
+              dict(runner='windows-2022', native='windows-x86_64', generator='Visual Studio 17 2022'),
               dict(runner='macos-15', native='macos-aarch64', generator='Ninja'),
               dict(runner='ubuntu-24.04', native='linux-x86_64', generator='Ninja'),
           ]
