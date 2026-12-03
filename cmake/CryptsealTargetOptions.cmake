@@ -1,6 +1,9 @@
 include_guard(GLOBAL)
 
 function(cryptseal_native_target target)
+    # Swift static dependencies must not select swiftc for C/C++ composition:
+    # its link rule omits the native object-library inputs.
+    set_target_properties(${target} PROPERTIES LINKER_LANGUAGE CXX)
     target_compile_features(${target} PRIVATE cxx_std_20)
     target_include_directories(${target} PRIVATE
         "${PROJECT_SOURCE_DIR}/include")
