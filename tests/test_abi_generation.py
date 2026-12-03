@@ -6,7 +6,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 from generate_abi_values import ROOT, contract, integer, outputs
-from generate_jna import signatures
+from generate_jna import signatures, java_command
+from unittest.mock import patch
 from generate_api import outputs as api_outputs, generate
 from cpp_api import load as cpp_contract, header_digest
 from copy import deepcopy
@@ -14,6 +15,11 @@ import json
 
 
 class AbiGenerationTests(unittest.TestCase):
+    def test_jnaerator_jvm_can_be_selected_independently(self):
+        with patch.dict('os.environ', {'CRYPTSEAL_JNAERATOR_JAVA': '/generator/java'}):
+            self.assertEqual(java_command(), '/generator/java')
+            self.assertEqual(java_command('/explicit/java'), '/explicit/java')
+
     def test_integer_contract(self):
         self.assertEqual(integer('(CS_LIMIT + 2u) * 1024u', {'CS_LIMIT': 64}), 67584)
         self.assertEqual(integer('1u << 12', {}), 4096)

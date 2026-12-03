@@ -92,6 +92,25 @@ jobs:
       - name: Install macOS native dependencies
         if: runner.os == 'macOS'
         run: brew install libfido2 pkg-config ninja
+      - name: Install the x64 JVM for JNAerator only
+        if: runner.os == 'macOS'
+        id: jnaerator-java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: x64
+          set-default: false
+      - name: Configure the generator JVM without changing ARM64 builds
+        if: runner.os == 'macOS'
+        env:
+          GENERATOR_JAVA: ${{ steps.jnaerator-java.outputs.path }}/bin/java
+        run: |
+          if ! "$GENERATOR_JAVA" -version; then
+            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
+            "$GENERATOR_JAVA" -version
+          fi
+          echo "CRYPTSEAL_JNAERATOR_JAVA=$GENERATOR_JAVA" >> "$GITHUB_ENV"
       - name: Record the macOS toolchain
         if: runner.os == 'macOS'
         run: |

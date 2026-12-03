@@ -48,7 +48,8 @@ tasks.register('generateBindings', Exec) {
     inputs.dir(rootProject.file('../tools/jna/include'))
     outputs.dir(layout.buildDirectory.dir('generated/java'))
     commandLine providers.gradleProperty('cryptsealPython').getOrElse('python'), 'tools/generate_jna.py',
-            '--java', javaToolchains.launcherFor(java.toolchain).get().executablePath.asFile.absolutePath
+            '--java', providers.environmentVariable('CRYPTSEAL_JNAERATOR_JAVA').getOrElse(
+                javaToolchains.launcherFor(java.toolchain).get().executablePath.asFile.absolutePath)
 }
 tasks.named('compileJava') { dependsOn tasks.named('generateBindings'), rootProject.tasks.named('generateApi') }
 tasks.named('sourcesJar') { dependsOn tasks.named('generateBindings'), rootProject.tasks.named('generateApi') }

@@ -132,6 +132,12 @@ generator download is checked against `tools/jnaerator.sha256`. Set
 `-PcryptsealPython=python3` if `python` is unavailable. JNA is version locked in
 `jvm/jna/gradle.lockfile`.
 
+On macOS ARM64, JNAerator 0.12's internal BridJ runtime requires an x64 JVM
+under Rosetta. Install an x64 JDK and set `CRYPTSEAL_JNAERATOR_JAVA` to its
+`bin/java` executable for generation. Keep `JAVA_HOME` on your ARM64 JDK for
+the SDK build and runtime tests. CI configures this separate generator JVM;
+the resulting SDK libraries remain ARM64.
+
 To compare a fresh generation with the build output, run:
 
 ```shell

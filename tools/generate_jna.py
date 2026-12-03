@@ -52,6 +52,9 @@ def ensure_generator() -> Path:
 def java_command(override: str | None = None) -> str:
     if override:
         return override
+    generator_java = os.environ.get("CRYPTSEAL_JNAERATOR_JAVA")
+    if generator_java:
+        return generator_java
     java_home = os.environ.get("JAVA_HOME")
     if java_home:
         candidate = Path(java_home) / "bin" / ("java.exe" if os.name == "nt" else "java")
