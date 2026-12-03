@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from generate_abi_values import contract
 
@@ -19,9 +20,9 @@ from generate_abi_values import contract
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "0.12"
 JAR_NAME = f"jnaerator-{VERSION}-shaded.jar"
-JAR_URL = (
-    "https://repo.maven.apache.org/maven2/com/nativelibs4java/jnaerator/"
-    f"{VERSION}/{JAR_NAME}"
+JAR_URLS = tuple(
+    f"{origin}/maven2/com/nativelibs4java/jnaerator/{VERSION}/{JAR_NAME}"
+    for origin in ("https://repo.maven.apache.org", "https://repo1.maven.org")
 )
 DESTINATION = ROOT / "build" / "deps" / JAR_NAME
 HASH_FILE = ROOT / "tools" / "jnaerator.sha256"
@@ -36,17 +37,27 @@ def pinned_hash() -> str:
 def ensure_generator() -> Path:
     expected = pinned_hash()
     DESTINATION.parent.mkdir(parents=True, exist_ok=True)
-    if not DESTINATION.exists() or hashlib.sha256(DESTINATION.read_bytes()).hexdigest() != expected:
-        temporary = DESTINATION.with_suffix(".jar.part")
+    if DESTINATION.exists() and hashlib.sha256(DESTINATION.read_bytes()).hexdigest() == expected:
+        return DESTINATION
+    failures = []
+    for url in JAR_URLS:
+        handle, name = tempfile.mkstemp(prefix=JAR_NAME + ".", suffix=".part",
+                                        dir=DESTINATION.parent)
+        os.close(handle)
+        temporary = Path(name)
         try:
-            urllib.request.urlretrieve(JAR_URL, temporary)
+            with urllib.request.urlopen(url, timeout=30) as response, temporary.open("wb") as output:
+                shutil.copyfileobj(response, output)
             actual = hashlib.sha256(temporary.read_bytes()).hexdigest()
             if actual != expected:
-                raise RuntimeError(f"JNAerator SHA-256 mismatch: expected {expected}, got {actual}")
+                raise RuntimeError(f"JNAerator SHA-256 mismatch from {url}: expected {expected}, got {actual}")
             temporary.replace(DESTINATION)
+            return DESTINATION
+        except (urllib.error.URLError, TimeoutError) as error:
+            failures.append(f"{url}: {error}")
         finally:
             temporary.unlink(missing_ok=True)
-    return DESTINATION
+    raise RuntimeError("Could not download pinned JNAerator:\n" + "\n".join(failures))
 
 
 def java_command(override: str | None = None) -> str:
