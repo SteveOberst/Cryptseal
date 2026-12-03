@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,12 @@ SPEC.loader.exec_module(packages)
 
 
 class MacosExportAuditTests(unittest.TestCase):
+    def test_native_tool_failures_preserve_the_diagnostic(self):
+        error = subprocess.CalledProcessError(1, ['lipo'], output='unknown architecture flag')
+        with patch.object(packages.subprocess, 'check_output', side_effect=error):
+            with self.assertRaisesRegex(RuntimeError, 'unknown architecture flag'):
+                packages.run('lipo', 'library.dylib', '-verify_arch', 'arm64')
+
     def test_simulation_is_rejected_before_native_package_tools_run(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

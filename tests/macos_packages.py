@@ -10,7 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(*arguments: str) -> str:
-    return subprocess.check_output(arguments, text=True, stderr=subprocess.STDOUT)
+    try:
+        return subprocess.check_output(arguments, text=True, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(f'{" ".join(arguments)} failed:\n{error.output}') from error
 
 
 def required_exports() -> set[str]:
@@ -37,7 +40,7 @@ def audit(directory: Path) -> None:
     if missing or unexpected:
         raise RuntimeError(f"{library}: missing exports={sorted(missing)}, unexpected exports={sorted(unexpected)}")
     for binary in sorted(directory.glob("*.dylib")):
-        run("lipo", "-verify_arch", "arm64", str(binary))
+        run("lipo", str(binary), "-verify_arch", "arm64")
         run("codesign", "--verify", "--strict", str(binary))
         for line in run("otool", "-L", str(binary)).splitlines()[1:]:
             dependency = line.strip().split(" (", 1)[0]
