@@ -27,7 +27,8 @@ final class Native {
             return new io.github.steveoberst.cryptseal.LoadStatus.Loaded(platform);
         } catch (LinkageError | RuntimeException failure) {
             return new io.github.steveoberst.cryptseal.LoadStatus.LoadError(
-                    platform, failure.getMessage(), failure);
+                    platform, failure.getMessage() == null
+                            ? failure.getClass().getSimpleName() : failure.getMessage(), failure);
         }
     }
     private static native int abiVersion();

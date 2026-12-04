@@ -5,7 +5,7 @@ if (!@arg1@.locator().isEmpty())
     return new Preflight(@arg0@, new Capabilities(Capabilities.Backend.FIDO2,
             Capabilities.Availability.UNSUPPORTED, Status.UNSUPPORTED,
             java.util.Set.of(), java.util.Set.of(), java.util.Set.of(), 0));
-return Preflight.query(@arg0@, Bindings.api()::signingReportForPolicy);
+return Preflight.query(@arg0@, required -> Bindings.api().signingReportForPolicy(required));
 @@ {"defaults": [false], "name": "delete_reference", "return": "void", "static": true, "types": ["ByteView"]}
 Objects.requireNonNull(@arg0@, "@arg0@");
 Bindings.requireLoaded();

@@ -91,7 +91,10 @@ public final class NativeLibrary {
             Files.copy(source, library);
             return library.toAbsolutePath();
         } catch (IOException failure) {
-            throw new UnsatisfiedLinkError("Could not extract the packaged Cryptseal library: " + failure.getMessage());
+            var error = new UnsatisfiedLinkError(
+                    "Could not extract the packaged Cryptseal library: " + failure.getMessage());
+            error.initCause(failure);
+            throw error;
         }
     }
 
