@@ -1,0 +1,6 @@
+@@ {"defaults": [], "name": "automatic", "return": "Authentication", "static": true, "types": []}
+return cls()
+@@ {"defaults": [false], "name": "pin", "return": "Authentication", "static": true, "types": ["ByteView"]}
+if not @arg0@:
+    raise ValueError("authenticator PIN cannot be empty")
+return cls(@arg0@)

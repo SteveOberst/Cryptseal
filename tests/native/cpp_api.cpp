@@ -34,8 +34,23 @@ int main() {
     CHECK((!Preflight{{}, unavailable_report}.can_create()));
     CHECK(!SecureKey::probe({Capability::HARDWARE_BACKED}).can_create());
     CHECK(!SigningKey::probe({Capability::HARDWARE_BACKED}).can_create());
-    CHECK(FidoDevice::discover().empty());
-    try { static_cast<void>(SecureKey::probe_fido(FidoDevice{std::string("bad\0path", 8)})); CHECK(false); }
+    const auto providers = KeyProvider::discover();
+    CHECK(providers.size() == 1);
+    CHECK(providers.front().display_name() == "System authentication");
+    CHECK(!providers.front().accepts_pin_input());
+    CHECK(SecureKey::probe({}, providers.front()).can_create());
+    constexpr std::array<std::uint8_t, 4> pin{1, 2, 3, 4};
+    const auto authentication = Authentication::pin(pin);
+    expect(Status::INVALID_ARGUMENT, [&] {
+        static_cast<void>(SecureKey::create({}, {}, providers.front(), authentication));
+    });
+    expect(Status::INVALID_ARGUMENT, [&] {
+        static_cast<void>(SigningKey::create({}, {}, providers.front(), authentication));
+    });
+    expect(Status::INVALID_ARGUMENT, [] {
+        static_cast<void>(SecureKey::probe({static_cast<Capability>(1u << 31)}));
+    });
+    try { static_cast<void>(Authentication::pin({})); CHECK(false); }
     catch (const std::invalid_argument&) {}
     expect(Status::SECURITY_POLICY, [] {
         static_cast<void>(SecureKey::create({}, {Capability::HARDWARE_BACKED}));
@@ -73,6 +88,7 @@ int main() {
         expect(Status::INVALID_REFERENCE, [&] { SecureKey::delete_reference(signing_reference); });
         expect(Status::UNSUPPORTED, [&] { SigningKey::delete_reference(signing_reference); });
         const auto signature = signer.sign(plaintext);
+        expect(Status::INVALID_ARGUMENT, [&] { static_cast<void>(signer.sign(plaintext, authentication)); });
         CHECK(public_key.verify(plaintext, signature));
         CHECK(!public_key.verify(aad, signature));
         CHECK(public_key.verify({}, signer.sign({})));

@@ -2,29 +2,39 @@ import io.github.steveoberst.cryptseal.*
 
 private val policy = KeyPolicy(setOf(Capability.PERSISTENT_KEYS))
 
-// #region fido
-fun selectedDevice(path: String): FidoDevice =
-    FidoDevice.discover().firstOrNull { it.path() == path }
-        ?: error("Selected authenticator is not attached")
-fun createFido(path: String, authentication: FidoAuthentication): SecureKey =
-    SecureKey.createFido(selectedDevice(path), "My app", policy, authentication)
-fun openFido(path: String, reference: ByteArray): SecureKey =
-    SecureKey.openFido(selectedDevice(path), reference, policy)
-// #endregion fido
+// #region provider
+fun selectedProvider(index: String): KeyProvider =
+    KeyProvider.discover()[index.toInt()] // Selection for this invocation only.
+fun createKey(provider: KeyProvider, auth: Authentication): SecureKey =
+    SecureKey.create("My app", policy, provider, auth)
+fun openKey(provider: KeyProvider, reference: ByteArray): SecureKey =
+    SecureKey.open(reference, policy, provider)
+// #endregion provider
 
 fun main(args: Array<String>) {
     val mode = args[0]
-    val external = mode.startsWith("fido-")
-    val pin = if (external) ExampleFiles.pin() else byteArrayOf()
-    val authentication = if (pin.isEmpty()) FidoAuthentication.builtInUv()
-        else FidoAuthentication.withPin(pin)
+    if (mode == "providers") {
+        KeyProvider.discover().forEachIndexed { index, provider ->
+            println("$index: ${provider.displayName()} " +
+                SecureKey.probe(policy, provider).capabilities())
+        }
+        return
+    }
+    val provider = if (mode.startsWith("provider-")) selectedProvider(args[1])
+                   else KeyProvider.system()
+    var pin = byteArrayOf()
+    var authentication = Authentication.automatic()
+    if ("--pin" in args) {
+        require(provider.acceptsPinInput()) { "Provider uses system UI" }
+        pin = ExampleFiles.pin()
+        authentication = Authentication.pin(pin)
+    }
     val aad = "settings:1:account-42".toByteArray()
     try {
         when (mode) {
-            "init", "fido-init" -> {
+            "init", "provider-init" -> {
                 ExampleFiles.absent("key.ref", "record.cse")
-                val created = if (external) createFido(args[1], authentication)
-                              else SecureKey.create("My app", policy)
+                val created = createKey(provider, authentication)
                 // #region enroll
                 created.use { key ->
                     ExampleFiles.writeNew("key.ref", key.reference())
@@ -35,10 +45,9 @@ fun main(args: Array<String>) {
                 // #endregion enroll
                 println("Saved; run read in a separate process")
             }
-            "read", "fido-read" -> {
+            "read", "provider-read" -> {
                 val reference = ExampleFiles.read("key.ref")
-                val opened = if (external) openFido(args[1], reference)
-                             else SecureKey.open(reference, policy)
+                val opened = openKey(provider, reference)
                 // #region reopen
                 opened.use { key ->
                     val data = key.unprotect(

@@ -2,7 +2,7 @@
 
 Encrypt a small application record and decrypt it with the original credential.
 This entry guide uses Windows Hello or Secure Enclave. On Linux, follow
-[Use an external authenticator](guides/fido2.md).
+[Choose a key provider](guides/providers.md).
 
 ## Before you begin
 

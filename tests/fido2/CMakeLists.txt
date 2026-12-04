@@ -24,4 +24,5 @@ target_link_libraries(cryptseal-fido2-integration PRIVATE
     cryptseal_abi_support cryptseal_core cryptseal_signing_core cryptseal_platform
     cryptseal_crypto cryptseal_fido2 PkgConfig::VIRTUAL_FIDO2)
 # This symbol substitution applies only to objects linked into this executable.
-target_link_options(cryptseal-fido2-integration PRIVATE "LINKER:--wrap=fido_dev_new")
+target_link_options(cryptseal-fido2-integration PRIVATE
+    "LINKER:--wrap=fido_dev_new" "LINKER:--wrap=fido_dev_info_manifest")

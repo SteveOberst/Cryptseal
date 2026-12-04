@@ -46,13 +46,23 @@ def _fido_devices() -> list[str]:
     lib = _library()
     result = _Buffer()
     try:
-        _checked(lib.cs_fido_devices(_ctypes.byref(result)))
-        paths = _ctypes.string_at(result.data, result.size).split(b"\0") if result.size else []
+        status = lib.cs_fido_devices(_ctypes.byref(result))
+        if status == _values.CS_UNSUPPORTED:
+            return []
+        _checked(status)
+        if result.size > _values.CS_MAX_DEVICE_LIST or (result.size and not result.data):
+            _fail(Status.PLATFORM_ERROR)
+        data = _ctypes.string_at(result.data, result.size) if result.size else b""
+        if data and (not data.endswith(b"\0") or b"\0\0" in data or data.startswith(b"\0")):
+            _fail(Status.PLATFORM_ERROR)
+        paths = data[:-1].split(b"\0") if data else []
         devices = []
         for raw_path in paths:
             if not raw_path:
                 continue
             path = raw_path.decode("utf-8")
+            if len(raw_path) > _values.CS_MAX_DEVICE_PATH:
+                _fail(Status.PLATFORM_ERROR)
             devices.append(path)
         return devices
     finally:
@@ -65,6 +75,8 @@ def _policy(policy: KeyPolicy) -> int:
     value = int(policy.required)
     if not 0 <= value <= 0xFFFFFFFF:
         raise ValueError("required must fit in an unsigned 32-bit mask")
+    if value & ~sum(int(member) for member in Capability):
+        _fail(Status.INVALID_ARGUMENT)
     return value
 
 
@@ -74,15 +86,15 @@ def _bytes(value: bytes) -> bytes:
     return value
 
 
-def _fido_path(device: FidoDevice) -> bytes:
-    from ._api import FidoDevice
-    if not isinstance(device, FidoDevice):
-        raise TypeError("device must be a FidoDevice")
-    if not isinstance(device.path, str):
-        raise TypeError("device path must be str")
-    if "\0" in device.path:
-        raise ValueError("device path cannot contain NUL")
-    return device.path.encode("utf-8")
+def _provider_path(provider: KeyProvider) -> bytes:
+    from ._api import KeyProvider
+    if not isinstance(provider, KeyProvider):
+        raise TypeError("provider must be a KeyProvider")
+    return provider._path.encode("utf-8")
+
+
+def _fail(status: Status) -> None:
+    raise CryptsealError(status, status.name.replace('_', ' ').lower(), 0)
 
 
 class _KeyHandle:
@@ -135,8 +147,8 @@ class _KeyHandle:
                 lib.cs_buffer_free(_ctypes.byref(result))
 
 
-def _authentication(authentication: FidoAuthentication) -> bytes:
-    from ._api import FidoAuthentication
-    if not isinstance(authentication, FidoAuthentication):
-        raise TypeError("authentication must be FidoAuthentication")
+def _authentication(authentication: Authentication) -> bytes:
+    from ._api import Authentication
+    if not isinstance(authentication, Authentication):
+        raise TypeError("authentication must be Authentication")
     return authentication._pin

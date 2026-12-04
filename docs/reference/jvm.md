@@ -14,12 +14,17 @@ Both expose these static factories:
 ```text
 probe() -> Preflight
 probe(KeyPolicy policy) -> Preflight
+probe(KeyPolicy policy, KeyProvider provider) -> Preflight
 create() -> owning key
 create(String label) -> owning key
 create(KeyPolicy policy) -> owning key
 create(String label, KeyPolicy policy) -> owning key
+create(String label, KeyPolicy policy, KeyProvider provider) -> owning key
+create(String label, KeyPolicy policy, KeyProvider provider,
+       Authentication authentication) -> owning key
 open(byte[] reference) -> owning key
 open(byte[] reference, KeyPolicy policy) -> owning key
+open(byte[] reference, KeyPolicy policy, KeyProvider provider) -> owning key
 deleteReference(byte[] reference) -> void
 ```
 
@@ -82,48 +87,47 @@ failure. See [Manage key lifecycles](../guides/key-lifecycle.md).
 ```text
 byte[] protect(byte[] data)
 byte[] protect(byte[] data, byte[] aad)
-byte[] protect(byte[] data, byte[] aad, FidoAuthentication authentication)
+byte[] protect(byte[] data, byte[] aad, Authentication authentication)
 byte[] unprotect(byte[] ciphertext)
 byte[] unprotect(byte[] ciphertext, byte[] aad)
 byte[] unprotect(byte[] ciphertext, byte[] aad,
-                 FidoAuthentication authentication)
+                 Authentication authentication)
 void checkGate()
 ```
 
 Empty data and associated data are valid. `unprotect` checks the original key,
 associated data, and authentication tag before returning plaintext. Overloads
-without `aad` use an empty array; those without authentication select built-in
-verification for external FIDO2. `checkGate` is a diagnostic that can prompt
+without `aad` use an empty array; those without authentication use
+`Authentication.automatic()`. `checkGate` is a diagnostic that can prompt
 and doesn't update capabilities. FIDO2 returns `UNSUPPORTED` for this diagnostic.
 See [Protect application data](../usage.md).
 
-## External FIDO2
+## Provider selection and authentication
 
-`FidoDevice(String path)` identifies a transport. `FidoDevice.discover()`
-returns `List<FidoDevice>`, or an empty list. It doesn't probe every device.
-Paths can change after reconnecting an authenticator.
+Overloads without a provider use `KeyProvider.system()`.
+`KeyProvider.discover()` returns an immutable `List<KeyProvider>` containing
+that selection and discovered authenticators. Discovery doesn't request
+authentication UI; the system selection can be unsupported.
 
-Use these static storage factories:
+`displayName()` returns a UI label. `acceptsPinInput()` returns whether the
+adapter accepts application-supplied PIN input; it doesn't report whether a
+PIN is configured or required. Labels and list positions aren't persistent
+identities. Provider values hold neither credentials nor authentication sessions.
+Probe each provider for the intended operation and policy. Unsupported operations
+fail without switching providers; FIDO2 doesn't expose general-purpose signing.
 
-```text
-SecureKey.probeFido(FidoDevice device, KeyPolicy policy) -> Preflight
-SecureKey.createFido(FidoDevice device, String label, KeyPolicy policy,
-                     FidoAuthentication authentication) -> SecureKey
-SecureKey.openFido(FidoDevice device, byte[] reference,
-                   KeyPolicy policy) -> SecureKey
-```
-
-Overloads omit trailing optional arguments: an empty label, `KeyPolicy.DEFAULT`,
-or `FidoAuthentication.builtInUv()`. `withPin(byte[])` copies an external
-authenticator PIN of 1–63 UTF-8 bytes without NUL. Supply the authentication
-value to creation and data operations. Windows controls Windows Hello
-authentication separately. Nonempty external PINs are rejected for built-in
-keys. See [Use a FIDO2 authenticator](../guides/fido2.md).
+`Authentication.automatic()` leaves verification to the provider without
+retrying with a PIN. `Authentication.pin(byte[])` copies 1–63 UTF-8 bytes
+without NUL. Supply the value to creation and each operation that needs it.
+Keys and references don't retain the input. System providers reject supplied
+PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
+See [Choose a key provider](../guides/providers.md).
 
 ## Sign and verify data
 
 `SigningKey` adds `SigningAlgorithm algorithm()`,
-`SigningPublicKey publicKey()`, and `byte[] sign(byte[] data)`. Signing hashes
+`SigningPublicKey publicKey()`, `byte[] sign(byte[] data)`, and
+`byte[] sign(byte[] data, Authentication authentication)`. Signing hashes
 the exact message with SHA-256 and uses the native authentication policy.
 Empty messages are valid.
 

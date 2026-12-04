@@ -1,6 +1,6 @@
 @dataclass(frozen=True, slots=True)
-class FidoAuthentication:
-    """External-authenticator verification; never a Windows Hello PIN."""
+class Authentication:
+    """Per-operation verification; never a Windows Hello PIN."""
     _pin: bytes = field(default=b"", repr=False)
 
     def __post_init__(self) -> None:

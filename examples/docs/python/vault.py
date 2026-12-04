@@ -1,10 +1,10 @@
-"""Run init/read in separate processes; fido-init/fido-read also need a path."""
+"""Run init/read, or providers/provider-init/provider-read with a selection."""
 from getpass import getpass
 import sys
 from cryptseal import (
     Capability,
-    FidoAuthentication,
-    FidoDevice,
+    Authentication,
+    KeyProvider,
     KeyPolicy,
     SecureKey,
 )
@@ -13,35 +13,40 @@ from example_files import read, write_new, require_absent
 REQUIRED = Capability.PERSISTENT_KEYS
 AAD = b"settings:1:account-42"
 
-# region fido
-def selected_device(path):
-    # Rediscover: paths can change after reconnecting a token.
-    for device in FidoDevice.discover():
-        if device.path == path:
-            return device
-    raise RuntimeError("Selected authenticator is not attached")
+# region provider
+def selected_provider(index):
+    providers = KeyProvider.discover()
+    if not 0 <= index < len(providers):
+        raise ValueError("Select an index from providers")
+    return providers[index]  # Selection for this invocation, not an identity.
 
-def create_fido(path, authentication):
-    return SecureKey.create_fido(selected_device(path), label="My app",
-                                 policy=KeyPolicy(REQUIRED),
-                                 authentication=authentication)
+def create_key(provider, authentication):
+    return SecureKey.create(label="My app", policy=KeyPolicy(REQUIRED),
+                            provider=provider, authentication=authentication)
 
-def open_fido(path, reference):
-    return SecureKey.open_fido(selected_device(path), reference,
-                               policy=KeyPolicy(REQUIRED))
-# endregion fido
+def open_key(provider, reference):
+    return SecureKey.open(reference, policy=KeyPolicy(REQUIRED),
+                          provider=provider)
+# endregion provider
 
 def main():
     mode = sys.argv[1]
-    external = mode.startswith("fido-")
-    pin = (getpass("Authenticator PIN (empty for built-in UV): ").encode()
-           if external else b"")
-    authentication = (FidoAuthentication.with_pin(pin) if pin else
-                      FidoAuthentication.built_in_uv())
-    if mode in ("init", "fido-init"):
+    if mode == "providers":
+        for index, provider in enumerate(KeyProvider.discover()):
+            print(index, provider.display_name(),
+                  SecureKey.probe(KeyPolicy(REQUIRED), provider).capabilities)
+        return
+    provider = (selected_provider(int(sys.argv[2]))
+                if mode.startswith("provider-") else KeyProvider.system())
+    authentication = Authentication.automatic()
+    if "--pin" in sys.argv:
+        if not provider.accepts_pin_input():
+            raise ValueError("This provider uses system authentication UI")
+        authentication = Authentication.pin(getpass("Authenticator PIN: ")
+                                              .encode("utf-8"))
+    if mode in ("init", "provider-init"):
         require_absent("key.ref", "record.cse")
-        key = (create_fido(sys.argv[2], authentication) if external else
-               SecureKey.create(label="My app", policy=KeyPolicy(REQUIRED)))
+        key = create_key(provider, authentication)
         # region enroll
         with key:
             write_new("key.ref", key.reference())
@@ -50,10 +55,9 @@ def main():
             write_new("record.cse", ciphertext)
         # endregion enroll
         print("Saved; run read in a separate process")
-    elif mode in ("read", "fido-read"):
+    elif mode in ("read", "provider-read"):
         reference = read("key.ref")
-        key = (open_fido(sys.argv[2], reference) if external else
-               SecureKey.open(reference, policy=KeyPolicy(REQUIRED)))
+        key = open_key(provider, reference)
         # region reopen
         with key:
             plaintext = key.unprotect(read("record.cse"), aad=AAD,
@@ -63,7 +67,7 @@ def main():
         print("Recovered setting OK")
         # endregion reopen
     else:
-        raise ValueError("Use init/read/fido-init/fido-read [DEVICE_PATH]")
+        raise ValueError("Use init/read/providers/provider-init/provider-read")
 
 if __name__ == "__main__":
     main()

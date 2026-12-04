@@ -11,8 +11,8 @@ choose a guide:
   reopen it, and handle credential loss.
 - [Associated data](../guides/associated-data.md): bind a record to its context
   and reject modified or misplaced ciphertext.
-- [External FIDO2 authenticators](../guides/fido2.md): select a physical device
-  and use its PIN or built-in verification.
+- [Choose a key provider](../guides/providers.md): select system authentication
+  or a discovered authenticator through the same key API.
 
 For exact parameters and ownership, see the [Python](../reference/python.md),
 [JVM](../reference/jvm.md), or [C++](../reference/cpp.md) reference. C

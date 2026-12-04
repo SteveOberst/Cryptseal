@@ -1,0 +1,20 @@
+package io.github.steveoberst.cryptseal;
+
+import java.util.Objects;
+
+/** An opaque provider selection, not a credential or authentication session. */
+public final class KeyProvider {
+    private static final KeyProvider SYSTEM = new KeyProvider("", "System authentication");
+    private final String path;
+    private final String displayName;
+
+    private KeyProvider(String path, String displayName) {
+        this.path = Objects.requireNonNull(path, "path");
+        this.displayName = displayName;
+    }
+
+    String locator() { return path; }
+    @Override public String toString() { return "KeyProvider(" + displayName + ")"; }
+
+@METHODS@
+}

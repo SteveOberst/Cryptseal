@@ -2,5 +2,10 @@ import io.github.steveoberst.cryptseal.*
 import io.github.steveoberst.cryptseal.Cryptseal
 fun main() {
     println(SecureKey.probe().capabilities())
-    for (device in FidoDevice.discover()) println("FIDO2: " + device.path())
+    for (provider in KeyProvider.discover()) {
+        println(provider.displayName() + ": encryption=" +
+            SecureKey.probe(KeyPolicy.DEFAULT, provider).canCreate() +
+            ", signing=" +
+            SigningKey.probe(KeyPolicy.DEFAULT, provider).canCreate())
+    }
 }

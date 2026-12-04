@@ -9,9 +9,9 @@ environment; it is not a hardware inventory or a universal security certificate.
 All owning APIs use the same model for storage and signing:
 
 1. Define a `KeyPolicy` containing your requirements.
-2. Call `SecureKey.probe(policy)` or `SigningKey.probe(policy)` to obtain a
-   `Preflight`. For a selected external token, use `SecureKey.probe_fido` or
-   JVM `probeFido`.
+2. Call `SecureKey.probe(policy, provider)` or `SigningKey.probe(policy, provider)`
+   to obtain a `Preflight`. Omitting the provider selects system authentication.
+   For explicit selection, see [Choose a key provider](guides/providers.md).
 3. If `can_create()` / `canCreate()` is true, offer an enrollment attempt with
    that policy. `requires_key_assessment()` / `requiresKeyAssessment()` explains
    whether a requirement still needs assessment on the concrete key.
@@ -20,7 +20,7 @@ All owning APIs use the same model for storage and signing:
 
 Preflight is an assessment, not an authorization or a reservation. Availability
 can change, authentication can be cancelled, and enrollment can fail. Device
-discovery only lists transport paths; it doesn't establish their properties.
+discovery only lists selections; it doesn't establish their properties.
 In C, use the policy-specific probes and inspect the raw report fields.
 
 ## Report fields
@@ -263,7 +263,7 @@ Implementation and observed device behavior have different scopes:
 
 | Area | Evidence in this development checkout |
 | --- | --- |
-| Windows 11 x64 | Real default Hello storage and independent signing passed through Python, JNI, and JNA. Combined Hello/TPM storage passed strict enrollment and persisted JSON decryption through Python, JNI, JNA, and an independently built C++ consumer, plus altered data, cancellation, and cleanup with either key half missing. An old Hello-only record remained readable and rejected stronger requirements. The native PCP profile passed separate-process private OAEP operation and exact-identity checks. OS reboot persistence remains unverified. |
+| Windows 11 x64 | Real default Hello storage and independent signing passed through Python, JNI, and JNA. Combined Hello/TPM storage passed strict enrollment and persisted JSON decryption through Python, JNI, JNA, and an independently built C++ consumer, plus altered data, cancellation, and cleanup with either key half missing. An old Hello-only record remained readable and rejected stronger requirements. The native PCP profile passed separate-process private OAEP operation and exact-identity checks. A strict Hello/TPM record created before a Windows restart decrypted successfully after the restart using the Windows release wheel. |
 | Linux x64 | Ubuntu 24.04 WSL native builds, Python wheels, JNI/JNA loading, and simulated-backend round trips passed locally. The virtual CTAP integration also exercises the production FIDO2 storage path with real libfido2. |
 | JNA on Windows and Linux | Generated ABI layout, transport selection, JNI-free native loading, and simulated-backend checks passed locally. Real Windows Hello decryption and signing also passed through JNA. |
 | Signing and offline verification | Real Windows Hello signatures passed cross-language verification through Python, JNI, and JNA; changed messages and signatures were rejected. Native fixtures and OpenSSL-generated RSA/P-256 vectors passed on Windows and Linux. |

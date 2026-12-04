@@ -1,2 +1,0 @@
-@@ {"defaults": [], "name": "discover", "return": "std::vector<FidoDevice>", "static": true, "types": []}
-return [cls(path) for path in _fido_devices()]

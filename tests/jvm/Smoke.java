@@ -60,25 +60,24 @@ class Smoke {
         var policyReport = SecureKey.probe(new KeyPolicy(Set.of(Capability.HARDWARE_BACKED))).capabilities();
         if (policyReport == null) throw new AssertionError("Policy probe returned no report");
         System.out.println(report);
-        var devices = FidoDevice.discover();
-        if (devices.stream().anyMatch(device -> device.path().isEmpty()))
-            throw new AssertionError("Empty FIDO2 device path");
-        boolean rejectedNullDevice = false;
-        try { SecureKey.createFido(null, "", KeyPolicy.DEFAULT, FidoAuthentication.builtInUv()); }
-        catch (NullPointerException expected) { rejectedNullDevice = true; }
-        if (!rejectedNullDevice) throw new AssertionError("Expected null FIDO2 device rejection");
+        var providers = KeyProvider.discover();
+        if (providers.isEmpty() || providers.getFirst() != KeyProvider.system())
+            throw new AssertionError("System provider missing");
+        if (KeyProvider.system().acceptsPinInput())
+            throw new AssertionError("System provider must not collect platform PINs");
+        var authentication = Authentication.pin(new byte[]{1, 2, 3, 4});
+        expect(Status.INVALID_ARGUMENT, () -> SecureKey.create("", KeyPolicy.DEFAULT,
+                KeyProvider.system(), authentication).close());
+        expect(Status.INVALID_ARGUMENT, () -> SigningKey.create("", KeyPolicy.DEFAULT,
+                KeyProvider.system(), authentication).close());
+        boolean rejectedNullProvider = false;
+        try { SecureKey.create("", KeyPolicy.DEFAULT, null, Authentication.automatic()); }
+        catch (NullPointerException expected) { rejectedNullProvider = true; }
+        if (!rejectedNullProvider) throw new AssertionError("Expected null provider rejection");
         boolean rejectedNullPolicy = false;
-        try { SecureKey.createFido(new FidoDevice("test-device"), "",
-                null, FidoAuthentication.builtInUv()); }
+        try { SecureKey.create("", null, KeyProvider.system(), Authentication.automatic()); }
         catch (NullPointerException expected) { rejectedNullPolicy = true; }
-        if (!rejectedNullPolicy) throw new AssertionError("Expected null FIDO2 policy rejection");
-        boolean rejectedNulPath = false;
-        try { SecureKey.createFido(new FidoDevice("bad\0path"), "",
-                KeyPolicy.DEFAULT, FidoAuthentication.builtInUv()); }
-        catch (CryptsealException expected) {
-            rejectedNulPath = expected.status() == Status.INVALID_ARGUMENT;
-        }
-        if (!rejectedNulPath) throw new AssertionError("Expected NUL FIDO2 path rejection");
+        if (!rejectedNullPolicy) throw new AssertionError("Expected null policy rejection");
         if (args.length == 0) {
             if (report.availability() != Capabilities.Availability.CANDIDATE) {
                 expect(report.reason(), () -> SecureKey.create().close());

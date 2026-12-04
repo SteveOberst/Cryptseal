@@ -72,8 +72,14 @@ public:
     }
 };
 
-inline std::uint32_t mask(const KeyPolicy policy) noexcept {
-    return static_cast<std::uint32_t>(policy.required);
+inline std::uint32_t mask(const KeyPolicy policy) {
+    constexpr std::uint32_t known = CS_HARDWARE_BACKED | CS_DEVICE_BOUND | CS_NON_EXPORTABLE_KEY |
+        CS_USER_VERIFICATION_REQUIRED | CS_FRESH_USER_VERIFICATION | CS_BIOMETRIC_AUTHENTICATION |
+        CS_PIN_AUTHENTICATION | CS_PERSISTENT_KEYS | CS_ENCRYPTION_WITHOUT_AUTHENTICATION |
+        CS_DELETE_CREDENTIAL | CS_TPM_CREDENTIAL_REPORTED | CS_USER_VERIFICATION_REQUESTED | CS_TPM_2_PRESENT;
+    const auto required = static_cast<std::uint32_t>(policy.required);
+    if ((required & ~known) != 0) throw NativeError(Status::INVALID_ARGUMENT);
+    return required;
 }
 
 } // namespace cryptseal::detail

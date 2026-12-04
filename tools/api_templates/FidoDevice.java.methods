@@ -1,3 +1,0 @@
-@@ {"defaults": [], "name": "discover", "return": "std::vector<FidoDevice>", "static": true, "types": []}
-Bindings.requireLoaded();
-return java.util.Arrays.stream(Bindings.api().fidoDevices()).map(FidoDevice::new).toList();

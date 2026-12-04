@@ -22,13 +22,14 @@ BANNER = 'Generated from the C++ API by tools/generate_api.py; do not edit.'
 ALIASES = {'delete_credential': 'delete'}
 PY_TYPES = {'std::string': 'str', 'std::string_view': 'str', 'std::uint32_t': 'int',
             'ByteView': 'bytes', 'ByteBuffer': 'bytes', 'void': 'None',
-            'std::vector<FidoDevice>': 'list[FidoDevice]', 'bool': 'bool'}
+            'std::vector<KeyProvider>': 'list[KeyProvider]', 'bool': 'bool'}
 JAVA_TYPES = {'std::string': 'String', 'std::string_view': 'String', 'std::uint32_t': 'int',
               'ByteView': 'byte[]', 'ByteBuffer': 'byte[]', 'void': 'void',
-              'Capability': 'Set<Capability>', 'std::vector<FidoDevice>': 'java.util.List<FidoDevice>',
+              'Capability': 'Set<Capability>', 'std::vector<KeyProvider>': 'java.util.List<KeyProvider>',
               'bool': 'boolean'}
 DEFAULTS = {'KeyPolicy': ('KeyPolicy()', 'KeyPolicy.DEFAULT'),
-            'FidoAuthentication': ('FidoAuthentication()', 'FidoAuthentication.builtInUv()'),
+            'Authentication': ('Authentication()', 'Authentication.automatic()'),
+            'KeyProvider': ('KeyProvider()', 'KeyProvider.system()'),
             'std::string_view': ('""', '""'), 'ByteView': ('b""', 'new byte[0]')}
 VALUE_RECORDS = ('KeyPolicy', 'Capabilities', 'Preflight')
 
@@ -81,7 +82,7 @@ def render_methods(name, methods, language, known):
             if method['static'] and method['return'] == name: returned = 'Self'
             keyword = False
             for index, (parameter, mapped) in enumerate(zip(parameters, types, strict=True)):
-                if parameter['default'] and target not in ('probe', 'probe_fido') and not keyword:
+                if parameter['default'] and target != 'probe' and not keyword:
                     args.append('*'); keyword = True
                 default = (' = '+DEFAULTS[parameter['type']][0]) if parameter['default'] else ''
                 args.append(names[index]+': '+mapped+default)
@@ -100,7 +101,7 @@ def render_methods(name, methods, language, known):
                 call_args = names[:count]+[DEFAULTS[p['type']][1] for p in parameters[count:]]
                 call = ('' if returned == 'void' else 'return ')+target+'('+', '.join(call_args)+');'
                 result.append('    '+prefix+'('+args+') { '+call+' }')
-            if target == 'create' and [p['type'] for p in parameters] == ['std::string_view', 'KeyPolicy']:
+            if target == 'create' and [p['type'] for p in parameters[:2]] == ['std::string_view', 'KeyPolicy']:
                 result.append('    '+prefix+'(KeyPolicy policy) { return create("", policy); }')
     return '\n\n'.join(result)
 
@@ -128,7 +129,7 @@ def outputs(model=None):
             if name == 'Status': entries.append('    UNKNOWN(-1)')
             result[JAVA+name+'.java'] = '// '+BANNER+'\n'+template(name+'.java.in', MEMBERS=',\n'.join(entries), FIELDS='')
     api = '# '+BANNER+'\nfrom __future__ import annotations\n\nimport ctypes as _ctypes\nfrom dataclasses import dataclass, field\nfrom typing import Self\n'
-    api += 'from . import _abi_values as _values\nfrom ._model import (\n    '+', '.join([*model['enums'], *VALUE_RECORDS])+',\n)\nfrom ._runtime import (\n    _KeyHandle, _authentication, _bytes, _checked, _fido_devices,\n    _fido_path, _library, _policy, _report, _Report,\n)\n\n\n'
+    api += 'from . import _abi_values as _values\nfrom ._model import (\n    '+', '.join([*model['enums'], *VALUE_RECORDS])+',\n)\nfrom ._runtime import (\n    _KeyHandle, _authentication, _bytes, _checked, _fido_devices,\n    _provider_path, _fail, _library, _policy, _report, _Report,\n)\n\n\n'
     for name, record in records.items():
         fields = record['fields']
         py_fields = '\n'.join('    '+f['name']+': '+language_type(f['type'],'py',known)+

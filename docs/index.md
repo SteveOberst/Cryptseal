@@ -63,7 +63,8 @@ The first whole-library release is beta. macOS and Secure Enclave support are
 a preview feature. The default Windows Hello encryption path and
 independent signing passed local device tests through Python, JNI, and JNA.
 The strict Hello/TPM storage path also passed local enrollment, decryption,
-cancellation and partial-cleanup checks. OS reboot persistence and physical
-FIDO2-token behavior remain unverified. See
+cancellation, and partial-cleanup checks. A record created before a Windows
+restart decrypted successfully after the restart using the Windows release
+wheel. Physical FIDO2-token behavior remains unverified. See
 [verification status](capabilities.md#verification-status) for the evidence and
 remaining tests.

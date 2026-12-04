@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cryptseal/abi/signing.h>
-#include <cryptseal/detail/native.hpp>
+#include <cryptseal/provider.hpp>
 
 #include <string_view>
 
@@ -41,10 +41,13 @@ private:
 class SigningKey final {
     using Handle = detail::Handle<cs_signing_key, cs_signing_key_close>;
 public:
-    [[nodiscard]] static Preflight probe(const KeyPolicy policy = {}) {
+    [[nodiscard]] static Preflight probe(const KeyPolicy policy = {}, const KeyProvider& provider = {}) {
         detail::require_abi();
+        const auto required = detail::mask(policy);
+        if (!provider.path_.empty())
+            return {policy, {Backend::FIDO2, Availability::UNSUPPORTED, Status::UNSUPPORTED}};
         cs_capabilities report{};
-        detail::check(cs_signing_probe_for_policy(detail::mask(policy), &report));
+        detail::check(cs_signing_probe_for_policy(required, &report));
         return {policy, detail::decode(report)};
     }
     static void delete_reference(const ByteView reference) {
@@ -56,17 +59,24 @@ public:
     SigningKey(SigningKey&&) noexcept = default;
     SigningKey& operator=(SigningKey&&) noexcept = default;
 
-    [[nodiscard]] static SigningKey create(const std::string_view label = {}, const KeyPolicy policy = {}) {
+    [[nodiscard]] static SigningKey create(const std::string_view label = {}, const KeyPolicy policy = {},
+                                          const KeyProvider& provider = {}, const Authentication& authentication = {}) {
         detail::require_abi();
+        const auto required = detail::mask(policy);
+        if (!provider.path_.empty()) throw NativeError(Status::UNSUPPORTED);
+        if (!authentication.pin_.empty()) throw NativeError(Status::INVALID_ARGUMENT);
         cs_signing_key* value = nullptr;
         const auto status = cs_signing_key_create(reinterpret_cast<const std::uint8_t*>(label.data()),
-            label.size(), detail::mask(policy), &value);
+            label.size(), required, &value);
         return SigningKey(Handle::adopt(status, value));
     }
-    [[nodiscard]] static SigningKey open(const ByteView reference, const KeyPolicy policy = {}) {
+    [[nodiscard]] static SigningKey open(const ByteView reference, const KeyPolicy policy = {},
+                                        const KeyProvider& provider = {}) {
         detail::require_abi();
+        const auto required = detail::mask(policy);
+        if (!provider.path_.empty()) throw NativeError(Status::UNSUPPORTED);
         cs_signing_key* value = nullptr;
-        const auto status = cs_signing_key_open(reference.data(), reference.size(), detail::mask(policy), &value);
+        const auto status = cs_signing_key_open(reference.data(), reference.size(), required, &value);
         return SigningKey(Handle::adopt(status, value));
     }
     [[nodiscard]] Capabilities capabilities() const {
@@ -89,7 +99,8 @@ public:
         detail::check(cs_signing_public_key(handle_.get(), &output.value));
         return SigningPublicKey::from_der(algorithm(), output.copy(CS_MAX_PUBLIC_KEY));
     }
-    [[nodiscard]] ByteBuffer sign(const ByteView data) const {
+    [[nodiscard]] ByteBuffer sign(const ByteView data, const Authentication& authentication = {}) const {
+        if (!authentication.pin_.empty()) throw NativeError(Status::INVALID_ARGUMENT);
         detail::Buffer output;
         detail::check(cs_sign(handle_.get(), data.data(), data.size(), &output.value));
         return output.copy(CS_MAX_SIGNATURE);

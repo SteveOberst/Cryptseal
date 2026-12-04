@@ -62,7 +62,7 @@ target_sources(cryptseal_cpp INTERFACE FILE_SET cpp_headers TYPE HEADERS
     "${PROJECT_SOURCE_DIR}/include/cryptseal/common.hpp"
     "${PROJECT_SOURCE_DIR}/include/cryptseal/cryptseal.hpp"
     "${PROJECT_SOURCE_DIR}/include/cryptseal/detail/native.hpp"
-    "${PROJECT_SOURCE_DIR}/include/cryptseal/fido.hpp"
+    "${PROJECT_SOURCE_DIR}/include/cryptseal/provider.hpp"
     "${PROJECT_SOURCE_DIR}/include/cryptseal/signing.hpp"
     "${PROJECT_SOURCE_DIR}/include/cryptseal/storage.hpp")
 install(TARGETS cryptseal EXPORT cryptsealTargets

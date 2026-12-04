@@ -30,6 +30,12 @@ native key operation. The provider determines what verification satisfies
 that operation. Cryptseal doesn't add an authentication session or retain a
 reusable unlock secret between independent calls.
 
+`KeyProvider` selects where an operation runs; selecting or discovering one
+doesn't authenticate anyone. `Authentication` supplies input for a single call,
+not proof that verification succeeded. The native operation must succeed under
+its configured policy. Unsupported operations don't switch to another provider.
+See [Choose a key provider](guides/providers.md) for selection and PIN handling.
+
 PIN entry, biometric selection, authentication reuse, and prompt behavior
 belong to the provider's policy. A successful native operation means that the
 provider accepted its configured policy. Cryptseal doesn't reinterpret that

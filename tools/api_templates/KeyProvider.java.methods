@@ -1,0 +1,22 @@
+@@ {"defaults": [], "name": "system", "return": "KeyProvider", "static": true, "types": []}
+return SYSTEM;
+@@ {"defaults": [], "name": "discover", "return": "std::vector<KeyProvider>", "static": true, "types": []}
+Bindings.requireLoaded();
+var providers = new java.util.ArrayList<KeyProvider>();
+providers.add(system());
+try {
+    for (String path : Bindings.api().fidoDevices()) {
+        if (path.isEmpty() || path.indexOf('\0') >= 0 ||
+                path.getBytes(java.nio.charset.StandardCharsets.UTF_8).length >
+                    io.github.steveoberst.cryptseal.internal.NativeValues.CS_MAX_DEVICE_PATH)
+            throw new CryptsealException(Status.PLATFORM_ERROR.code(), "Malformed provider descriptor");
+        providers.add(new KeyProvider(path, "Authenticator " + providers.size()));
+    }
+} catch (CryptsealException error) {
+    if (error.status() != Status.UNSUPPORTED) throw error;
+}
+return java.util.List.copyOf(providers);
+@@ {"defaults": [], "name": "display_name", "return": "std::string", "static": false, "types": []}
+return displayName;
+@@ {"defaults": [], "name": "accepts_pin_input", "return": "bool", "static": false, "types": []}
+return !path.isEmpty();

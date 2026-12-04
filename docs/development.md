@@ -75,6 +75,13 @@ ctypes bridge; Java and Kotlin share owning Java classes over JNI or JNA.
 Internal transport types aren't the application API. There is no shared SDK
 session to open or close: the persistent resources are individual keys.
 
+`KeyProvider` holds an opaque selection, not a credential, device connection,
+or authenticated session. Both key types accept it through the same factories.
+The wrappers translate that selection to the appropriate ABI calls; unsupported
+operations fail without switching providers. `Authentication` supplies input
+for one operation. Keys and references don't retain that input. The C ABI and
+generated raw JNA mappings keep their explicit transport operations.
+
 Use `desktop` for a native C ABI build or `desktop-jvm` to include JNI. On
 Windows, execute these commands from the developer shell:
 

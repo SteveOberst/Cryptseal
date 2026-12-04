@@ -1,0 +1,9 @@
+@@ {"defaults": [], "name": "system", "return": "KeyProvider", "static": true, "types": []}
+return cls()
+@@ {"defaults": [], "name": "discover", "return": "std::vector<KeyProvider>", "static": true, "types": []}
+return [cls.system()] + [cls._selected(path, f"Authenticator {index}")
+                         for index, path in enumerate(_fido_devices(), 1)]
+@@ {"defaults": [], "name": "display_name", "return": "std::string", "static": false, "types": []}
+return self._name
+@@ {"defaults": [], "name": "accepts_pin_input", "return": "bool", "static": false, "types": []}
+return bool(self._path)

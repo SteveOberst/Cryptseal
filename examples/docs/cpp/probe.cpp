@@ -5,8 +5,13 @@ int run_example() {
     std::cout << "Availability: " << static_cast<int>(report.availability)
               << "\nUnknown: " << static_cast<uint32_t>(report.unknown())
               << '\n';
-    for (const auto &device : cryptseal::FidoDevice::discover())
-        std::cout << "FIDO2: " << device.path << '\n';
+    for (const auto &provider : cryptseal::KeyProvider::discover()) {
+        const auto encryption = cryptseal::SecureKey::probe({}, provider);
+        const auto signing = cryptseal::SigningKey::probe({}, provider);
+        std::cout << provider.display_name()
+                  << ": encryption=" << encryption.can_create()
+                  << ", signing=" << signing.can_create() << '\n';
+    }
     return 0;
 }
 int main() {

@@ -93,20 +93,21 @@ struct Preflight {
     [[nodiscard]] bool requires_key_assessment() const noexcept { return can_create() && !capabilities.satisfies(policy); }
 };
 
-/** Authentication for an external FIDO2 operation; never a Windows Hello PIN. */
-class FidoAuthentication final {
+/** Verification input for one operation; platform PINs remain in system UI. */
+class Authentication final {
 public:
-    FidoAuthentication() = default;
-    [[nodiscard]] static FidoAuthentication built_in_uv() { return {}; }
-    [[nodiscard]] static FidoAuthentication with_pin(const ByteView pin) {
+    Authentication() = default;
+    [[nodiscard]] static Authentication automatic() { return {}; }
+    [[nodiscard]] static Authentication pin(const ByteView pin) {
         if (pin.empty() || pin.size() > CS_MAX_PIN || std::find(pin.begin(), pin.end(), 0) != pin.end())
             throw std::invalid_argument("Authenticator PIN must contain 1..63 UTF-8 bytes without NUL");
-        FidoAuthentication result;
+        Authentication result;
         result.pin_.assign(pin.begin(), pin.end());
         return result;
     }
 private:
     friend class SecureKey;
+    friend class SigningKey;
     ByteBuffer pin_;
 };
 

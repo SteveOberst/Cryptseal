@@ -128,10 +128,10 @@ owning application APIs:
 
 :::
 
-Expect an availability assessment and capability evidence, plus discoverable
-FIDO2 paths. `CANDIDATE` means enrollment can be attempted; authentication or
-key-specific checks can still reject it. On Linux, the built-in backend reports
-`UNSUPPORTED`; select an [external FIDO2 authenticator](guides/fido2.md).
+Expect an availability assessment and capability evidence, plus provider choices
+(transport paths in C). `CANDIDATE` means enrollment can be attempted;
+authentication or key-specific checks can still reject it. On Linux, the built-in backend reports
+`UNSUPPORTED`; [select a compatible authenticator](guides/providers.md).
 The macOS built-in path needs Secure Enclave and enrolled Touch ID.
 
 Confirm that the SDK loads and the probe returns a report before adding

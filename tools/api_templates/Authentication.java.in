@@ -1,0 +1,16 @@
+package io.github.steveoberst.cryptseal;
+
+import static io.github.steveoberst.cryptseal.internal.NativeValues.CS_MAX_PIN;
+import java.util.Objects;
+
+/** Verification input for one provider operation; never a Windows Hello PIN. */
+public final class Authentication {
+    private static final Authentication BUILT_IN = new Authentication(new byte[0]);
+    private final byte[] pin;
+    private Authentication(byte[] pin) { this.pin = pin.clone(); }
+
+    byte[] pinBytes() { return pin.clone(); }
+    @Override public String toString() { return "Authentication(" + (pin.length == 0 ? "automatic" : "PIN") + ")"; }
+
+@METHODS@
+}

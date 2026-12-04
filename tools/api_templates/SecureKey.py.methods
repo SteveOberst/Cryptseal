@@ -1,43 +1,36 @@
-@@ {"defaults": [true], "name": "probe", "return": "Preflight", "static": true, "types": ["KeyPolicy"]}
+@@ {"defaults": [true, true], "name": "probe", "return": "Preflight", "static": true, "types": ["KeyPolicy", "KeyProvider"]}
+required, path = _policy(@arg0@), _provider_path(@arg1@)
 report = _Report()
-_checked(getattr(_library(), cls._probe_operation)(_policy(@arg0@), _ctypes.byref(report)))
+if path:
+    _checked(_library().cs_fido_probe_for_policy(path, required, _ctypes.byref(report)))
+else:
+    _checked(getattr(_library(), cls._probe_operation)(required, _ctypes.byref(report)))
 return Preflight(@arg0@, _report(report))
-@@ {"defaults": [false, true], "name": "probe_fido", "return": "Preflight", "static": true, "types": ["FidoDevice", "KeyPolicy"]}
-report = _Report()
-_checked(_library().cs_fido_probe_for_policy(_fido_path(@arg0@), _policy(@arg1@), _ctypes.byref(report)))
-return Preflight(@arg1@, _report(report))
 @@ {"defaults": [false], "name": "delete_reference", "return": "void", "static": true, "types": ["ByteView"]}
 @arg0@ = _bytes(@arg0@)
 _checked(getattr(_library(), cls._delete_reference_operation)(@arg0@, len(@arg0@)))
-@@ {"defaults": [true, true], "name": "create", "return": "SecureKey", "static": true, "types": ["std::string_view", "KeyPolicy"]}
+@@ {"defaults": [true, true, true, true], "name": "create", "return": "SecureKey", "static": true, "types": ["std::string_view", "KeyPolicy", "KeyProvider", "Authentication"]}
 if not isinstance(@arg0@, str):
     raise TypeError("@arg0@ must be str")
+required, path = _policy(@arg1@), _provider_path(@arg2@)
+pin = _authentication(@arg3@)
+if not path and pin:
+    _fail(Status.INVALID_ARGUMENT)
 name = @arg0@.encode("utf-8")
 handle = _ctypes.c_void_p()
-_checked(getattr(_library(), cls._create_operation)(name, len(name), _policy(@arg1@), _ctypes.byref(handle)))
+if path:
+    _checked(_library().cs_fido_create(path, name, len(name), pin, len(pin), required, _ctypes.byref(handle)))
+else:
+    _checked(getattr(_library(), cls._create_operation)(name, len(name), required, _ctypes.byref(handle)))
 return cls._from_handle(handle)
-@@ {"defaults": [false, true], "name": "open", "return": "SecureKey", "static": true, "types": ["ByteView", "KeyPolicy"]}
+@@ {"defaults": [false, true, true], "name": "open", "return": "SecureKey", "static": true, "types": ["ByteView", "KeyPolicy", "KeyProvider"]}
 @arg0@ = _bytes(@arg0@)
+required, path = _policy(@arg1@), _provider_path(@arg2@)
 handle = _ctypes.c_void_p()
-_checked(getattr(_library(), cls._open_operation)(@arg0@, len(@arg0@), _policy(@arg1@), _ctypes.byref(handle)))
-return cls._from_handle(handle)
-@@ {"defaults": [false, true, true, true], "name": "create_fido", "return": "SecureKey", "static": true, "types": ["FidoDevice", "std::string_view", "KeyPolicy", "FidoAuthentication"]}
-"""Creates a key on a FIDO2 authenticator, using built-in UV when pin is empty."""
-if not isinstance(@arg1@, str):
-    raise TypeError("@arg1@ must be str")
-path = _fido_path(@arg0@)
-name, pin = @arg1@.encode("utf-8"), _authentication(@arg3@)
-handle = _ctypes.c_void_p()
-_checked(_library().cs_fido_create(path, name, len(name), pin, len(pin),
-                                  _policy(@arg2@), _ctypes.byref(handle)))
-return cls._from_handle(handle)
-@@ {"defaults": [false, false, true], "name": "open_fido", "return": "SecureKey", "static": true, "types": ["FidoDevice", "ByteView", "KeyPolicy"]}
-"""Opens the exact @arg1@ on the specified FIDO2 authenticator."""
-path = _fido_path(@arg0@)
-@arg1@ = _bytes(@arg1@)
-handle = _ctypes.c_void_p()
-_checked(_library().cs_fido_open(path, @arg1@, len(@arg1@),
-                                _policy(@arg2@), _ctypes.byref(handle)))
+if path:
+    _checked(_library().cs_fido_open(path, @arg0@, len(@arg0@), required, _ctypes.byref(handle)))
+else:
+    _checked(getattr(_library(), cls._open_operation)(@arg0@, len(@arg0@), required, _ctypes.byref(handle)))
 return cls._from_handle(handle)
 @@ {"defaults": [], "name": "capabilities", "return": "Capabilities", "static": false, "types": []}
 """Returns the capabilities associated with this handle."""
@@ -49,11 +42,11 @@ with self._lock:
 @@ {"defaults": [], "name": "reference", "return": "ByteBuffer", "static": false, "types": []}
 """Exports the opaque reference needed for a future open."""
 return self._output(self._reference_operation)
-@@ {"defaults": [false, true, true], "name": "protect", "return": "ByteBuffer", "static": false, "types": ["ByteView", "ByteView", "FidoAuthentication"]}
+@@ {"defaults": [false, true, true], "name": "protect", "return": "ByteBuffer", "static": false, "types": ["ByteView", "ByteView", "Authentication"]}
 """Encrypts binary @arg0@ and authenticates the supplied context."""
 @arg0@, @arg1@, pin = _bytes(@arg0@), _bytes(@arg1@), _authentication(@arg2@)
 return self._output("cs_protect_with_pin", @arg0@, len(@arg0@), @arg1@, len(@arg1@), pin, len(pin))
-@@ {"defaults": [false, true, true], "name": "unprotect", "return": "ByteBuffer", "static": false, "types": ["ByteView", "ByteView", "FidoAuthentication"]}
+@@ {"defaults": [false, true, true], "name": "unprotect", "return": "ByteBuffer", "static": false, "types": ["ByteView", "ByteView", "Authentication"]}
 """Requests native user verification and checks the @arg0@ and context."""
 @arg0@, @arg1@, pin = _bytes(@arg0@), _bytes(@arg1@), _authentication(@arg2@)
 return self._output("cs_unprotect_with_pin", @arg0@, len(@arg0@), @arg1@, len(@arg1@), pin, len(pin))

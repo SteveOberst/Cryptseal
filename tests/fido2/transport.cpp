@@ -17,6 +17,7 @@
 
 namespace {
 constexpr std::size_t max_message = 7609;
+const char* discovery_path = nullptr;
 struct Session {
     int socket = -1;
     ~Session() { if (socket >= 0) ::close(socket); }
@@ -79,6 +80,22 @@ int receive(fido_dev_t* const device, uint8_t, unsigned char* const bytes, const
     return receive_response(*static_cast<Session*>(fido_dev_io_handle(device)), bytes, size, timeout);
 }
 } // namespace
+
+void authenticator_discover(const char* const path) { discovery_path = path; }
+
+// Test-only device enumeration, at the same libfido2 boundary as transport I/O.
+extern "C" int __wrap_fido_dev_info_manifest(fido_dev_info_t* const list,
+                                              const size_t capacity,
+                                              size_t* const count) {
+    *count = 0;
+    if (discovery_path == nullptr || capacity == 0) return FIDO_OK;
+    const fido_dev_io_t io{open_socket, close_socket, unused_read, unused_write};
+    const fido_dev_transport_t transport{receive, transmit};
+    const auto status = fido_dev_info_set(list, 0, discovery_path,
+                                         "Cryptseal test", "Virtual CTAP", &io, &transport);
+    if (status == FIDO_OK) *count = 1;
+    return status;
+}
 
 extern "C" fido_dev_t* __real_fido_dev_new();
 extern "C" fido_dev_t* __wrap_fido_dev_new() {

@@ -1,7 +1,11 @@
 from cryptseal import (
-    FidoDevice,
+    KeyProvider,
+    KeyPolicy,
     SecureKey,
+    SigningKey,
 )
 print(SecureKey.probe().capabilities)
-for device in FidoDevice.discover():
-    print("FIDO2:", device.path, SecureKey.probe_fido(device).capabilities)
+for provider in KeyProvider.discover():
+    print(provider.display_name(),
+          SecureKey.probe(KeyPolicy(), provider).can_create(),
+          SigningKey.probe(KeyPolicy(), provider).can_create())

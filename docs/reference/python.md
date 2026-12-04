@@ -14,9 +14,9 @@ Both key classes expose the same factories:
 
 | Factory | Result |
 | --- | --- |
-| `probe(policy: KeyPolicy = KeyPolicy()) -> Preflight` | Assesses enrollment without authentication UI. |
-| `create(*, label: str = "", policy: KeyPolicy = KeyPolicy()) -> Self` | Enrolls a new independent credential. Can request authentication. |
-| `open(reference: bytes, *, policy: KeyPolicy = KeyPolicy()) -> Self` | Opens the exact credential and enforces the policy. Never creates a replacement. |
+| `probe(policy=KeyPolicy(), provider=KeyProvider.system()) -> Preflight` | Assesses enrollment without authentication UI. |
+| `create(*, label="", policy=KeyPolicy(), provider=KeyProvider.system(), authentication=Authentication.automatic()) -> Self` | Enrolls an independent credential. Can request authentication. |
+| `open(reference: bytes, *, policy=KeyPolicy(), provider=KeyProvider.system()) -> Self` | Opens the exact credential and enforces the policy. Never creates a replacement. |
 | `delete_reference(reference: bytes) -> None` | Deletes a credential by reference where supported. |
 
 Use `SecureKey` for encryption and `SigningKey` for signing. The two purposes
@@ -67,9 +67,9 @@ failure. See [Manage key lifecycles](../guides/key-lifecycle.md).
 
 ```text
 protect(data: bytes, *, aad: bytes = b"",
-        authentication: FidoAuthentication = FidoAuthentication()) -> bytes
+        authentication: Authentication = Authentication.automatic()) -> bytes
 unprotect(ciphertext: bytes, *, aad: bytes = b"",
-          authentication: FidoAuthentication = FidoAuthentication()) -> bytes
+          authentication: Authentication = Authentication.automatic()) -> bytes
 check_gate() -> None
 ```
 
@@ -79,27 +79,26 @@ and associated data are valid. `check_gate` is a mechanism-specific diagnostic
 that can prompt and doesn't update the report. FIDO2 returns `UNSUPPORTED` for
 this diagnostic. See [Protect application data](../usage.md).
 
-## External FIDO2
+## Provider selection and authentication
 
-`FidoDevice(path: str)` identifies a transport. `FidoDevice.discover()` returns
-a list of attached paths, or an empty list. Discovery doesn't probe every
-authenticator; paths can change after reconnection.
+`KeyProvider.system()` returns the default system selection.
+`KeyProvider.discover()` returns a list containing that selection and
+discovered authenticators, without authentication UI. The system entry can
+be unsupported. Probe every selection for the intended key type and policy.
 
-Select a device and use these storage factories:
+`display_name()` returns a UI label. `accepts_pin_input()` returns whether the
+adapter accepts application-supplied PIN input; it doesn't report whether a
+PIN is configured or required. Labels and list positions aren't persistent
+identities. Provider values don't hold credentials or authentication sessions.
+An unsupported operation fails without switching to another provider. FIDO2
+storage is supported; general-purpose FIDO2 signing isn't.
 
-```text
-SecureKey.probe_fido(device, policy=KeyPolicy()) -> Preflight
-SecureKey.create_fido(device, *, label="", policy=KeyPolicy(),
-                      authentication=FidoAuthentication()) -> SecureKey
-SecureKey.open_fido(device, reference, *, policy=KeyPolicy()) -> SecureKey
-```
-
-Choose `FidoAuthentication.built_in_uv()` or
-`FidoAuthentication.with_pin(pin: bytes)`. The PIN must contain 1–63 UTF-8 bytes
-without NUL. Supply the value to creation and subsequent data operations.
-It represents the external authenticator's verification method; Windows
-controls Windows Hello authentication. A nonempty external PIN is rejected
-for built-in keys. See [Use a FIDO2 authenticator](../guides/fido2.md).
+`Authentication.automatic()` leaves verification to the provider and doesn't
+retry with a PIN. `Authentication.pin(pin: bytes)` copies 1–63 UTF-8 bytes
+without NUL. Supply the value to creation and each operation that needs it.
+Keys and references don't retain that input. System providers reject supplied
+PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
+See [Choose a key provider](../guides/providers.md).
 
 ## Sign and verify data
 
@@ -109,7 +108,7 @@ for built-in keys. See [Use a FIDO2 authenticator](../guides/fido2.md).
 | --- | --- |
 | `algorithm() -> SigningAlgorithm` | Returns the fixed credential algorithm. |
 | `public_key() -> SigningPublicKey` | Returns an independent public-key value. |
-| `sign(data: bytes) -> bytes` | Signs the exact message through the native authentication policy. Empty messages are valid. |
+| `sign(data: bytes, *, authentication=Authentication.automatic()) -> bytes` | Signs the exact message through the native authentication policy. Empty messages are valid. |
 
 `SigningPublicKey.from_der(algorithm, der: bytes)` validates the key and its
 algorithm. `algorithm()` returns the algorithm; `export_der()` returns DER
@@ -131,8 +130,9 @@ Recognized statuses use `Status`; an unknown native status retains its integer.
 See [Handle errors](../errors.md) and [input limits](c.md#limits).
 
 Byte inputs must be `bytes`; `bytearray` and `memoryview` aren't accepted.
-Invalid types raise `TypeError`. Invalid PINs, out-of-range policy masks, and
-NUL paths raise `ValueError`. Closed-key operations raise `ValueError`, except
+Invalid types raise `TypeError`. Invalid PINs and out-of-range policy masks
+raise `ValueError`. Unknown policy bits raise `CryptsealError` with
+`INVALID_ARGUMENT`. Closed-key operations raise `ValueError`, except
 idempotent `close()` and `is_open()`.
 
 A lock serializes operations and closure on one handle. ctypes releases the

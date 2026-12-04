@@ -49,6 +49,18 @@ def scenario(commands, work, env, signing=True):
         run(programs['vault'] + ['read'], directory, env, succeeds=False)
         assert not (directory / 'key.ref').exists()
         (directory / 'key.ref').write_bytes(reference)
+        if language != 'c':
+            assert 'System authentication' in run(programs['vault'] + ['providers'], directory, env)
+            assert 'Recovered setting OK' in run(
+                programs['vault'] + ['provider-read', '0'], directory, env)
+            selected = directory / 'provider-selection'
+            selected.mkdir()
+            run(programs['vault'] + ['provider-init', '9999'], selected, env, succeeds=False)
+            run(programs['vault'] + ['provider-init', '0', '--pin'], selected, env, succeeds=False)
+            assert not (selected / 'key.ref').exists()
+            assert not (selected / 'record.cse').exists()
+            run(programs['vault'] + ['provider-init', '0'], selected, env)
+            assert 'Recovered setting OK' in run(programs['vault'] + ['read'], selected, env)
         if signing:
             run(programs['signing'] + ['init'], directory, env)
             run(programs['signing'] + ['sign'], directory, env)

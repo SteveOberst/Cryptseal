@@ -55,7 +55,7 @@ export default defineConfig({
             items: [
               { text: 'Save and reopen secrets', link: '/guides/key-lifecycle' },
               { text: 'Associated data', link: '/guides/associated-data' },
-              { text: 'External FIDO2', link: '/guides/fido2' },
+              { text: 'Choose a key provider', link: '/guides/providers' },
               { text: 'Choose a security policy', link: '/guides/choose-policy' }
             ]
           },

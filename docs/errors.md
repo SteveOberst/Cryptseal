@@ -29,7 +29,7 @@ C constants use `CS_` plus each name in this table. Python `Status` and JVM
 | 15 | `OUT_OF_MEMORY` | A native allocation failed. Stop the operation and release application resources. |
 | 16 | `INCONCLUSIVE` | A gate diagnostic did not establish its result. Do not treat this as successful enforcement evidence. |
 | 17 | `PRF_UNAVAILABLE` | The required pseudorandom-function output was not enabled or returned. Inspect the selected mechanism. |
-| 20 | `DEVICE_REQUIRED` | A FIDO2 reference needs an explicitly selected external authenticator. Use the external open API. |
+| 20 | `DEVICE_REQUIRED` | The reference needs an explicitly selected authenticator. Pass a discovered `KeyProvider` to `open`; C uses `cs_fido_open`. |
 | 21 | `PIN_REQUIRED` | The authenticator needs an enrolled PIN or a supplied PIN for this call. |
 | 22 | `PIN_INVALID` | The authenticator rejected the supplied PIN. Ask for correction; do not retry guesses automatically. |
 | 23 | `PIN_BLOCKED` | The authenticator reports a blocked PIN. Use its recovery process. |

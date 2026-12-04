@@ -1,0 +1,21 @@
+@dataclass(frozen=True, slots=True, init=False)
+class KeyProvider:
+    """An opaque selection; probe the operation and policy before enrollment."""
+    _path: str = field(default="", repr=False)
+    _name: str = field(default="System authentication", repr=False)
+
+    def __init__(self) -> None:
+        object.__setattr__(self, '_path', '')
+        object.__setattr__(self, '_name', 'System authentication')
+
+    @classmethod
+    def _selected(cls, path: str, name: str) -> Self:
+        value = cls()
+        object.__setattr__(value, '_path', path)
+        object.__setattr__(value, '_name', name)
+        return value
+
+    def __repr__(self) -> str:
+        return f"KeyProvider({self._name!r})"
+
+@METHODS@

@@ -6,36 +6,47 @@ class Vault {
     private static final KeyPolicy POLICY =
         new KeyPolicy(Set.of(Capability.PERSISTENT_KEYS));
 
-    // #region fido
-    static FidoDevice selectedDevice(String path) {
-        return FidoDevice.discover()
-            .stream()
-            .filter(device -> device.path().equals(path))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("Token absent"));
+    // #region provider
+    static KeyProvider selectedProvider(String index) {
+        // Selection for this invocation, not a persistent identity.
+        return KeyProvider.discover().get(Integer.parseInt(index));
     }
-    static SecureKey createFido(String path,
-                                FidoAuthentication authentication) {
-        return SecureKey.createFido(selectedDevice(path), "My app", POLICY,
-                                    authentication);
+    static SecureKey createKey(KeyProvider provider,
+                               Authentication authentication) {
+        return SecureKey.create("My app", POLICY, provider, authentication);
     }
-    static SecureKey openFido(String path, byte[] reference) {
-        return SecureKey.openFido(selectedDevice(path), reference, POLICY);
+    static SecureKey openKey(KeyProvider provider, byte[] reference) {
+        return SecureKey.open(reference, POLICY, provider);
     }
-    // #endregion fido
+    // #endregion provider
 
     public static void main(String[] args) throws Exception {
         var mode = args[0];
-        boolean external = mode.startsWith("fido-");
-        byte[] pin = external ? ExampleFiles.pin() : new byte[0];
-        var authentication = pin.length == 0 ? FidoAuthentication.builtInUv()
-            : FidoAuthentication.withPin(pin);
+        if (mode.equals("providers")) {
+            var providers = KeyProvider.discover();
+            for (int i = 0; i < providers.size(); ++i) {
+                var provider = providers.get(i);
+                System.out.println(i + ": " + provider.displayName() + " "
+                    + SecureKey.probe(POLICY, provider).capabilities());
+            }
+            return;
+        }
+        var provider = mode.startsWith("provider-")
+            ? selectedProvider(args[1]) : KeyProvider.system();
+        byte[] pin = new byte[0];
+        var authentication = Authentication.automatic();
+        if (Arrays.asList(args).contains("--pin")) {
+            if (!provider.acceptsPinInput())
+                throw new IllegalArgumentException(
+                    "This provider uses system authentication UI");
+            pin = ExampleFiles.pin();
+            authentication = Authentication.pin(pin);
+        }
         var aad = ExampleFiles.bytes("settings:1:account-42");
         try {
-            if (mode.equals("init") || mode.equals("fido-init")) {
+            if (mode.equals("init") || mode.equals("provider-init")) {
                 ExampleFiles.absent("key.ref", "record.cse");
-                var created = external ? createFido(args[1], authentication)
-                                       : SecureKey.create("My app", POLICY);
+                var created = createKey(provider, authentication);
                 // #region enroll
                 try (var key = created) {
                     ExampleFiles.writeNew("key.ref", key.reference());
@@ -45,10 +56,9 @@ class Vault {
                 }
                 // #endregion enroll
                 System.out.println("Saved; run read in a separate process");
-            } else if (mode.equals("read") || mode.equals("fido-read")) {
+            } else if (mode.equals("read") || mode.equals("provider-read")) {
                 var reference = ExampleFiles.read("key.ref");
-                var opened = external ? openFido(args[1], reference)
-                                      : SecureKey.open(reference, POLICY);
+                var opened = openKey(provider, reference);
                 // #region reopen
                 try (var key = opened) {
                     var data = key.unprotect(ExampleFiles.read("record.cse"),

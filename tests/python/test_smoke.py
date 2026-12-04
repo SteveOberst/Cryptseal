@@ -1,13 +1,14 @@
 import os
 import unittest
+from unittest.mock import patch
 
 from cryptseal import (
     Availability,
     Capability,
     Capabilities,
     CryptsealError,
-    FidoAuthentication,
-    FidoDevice,
+    Authentication,
+    KeyProvider,
     KeyPolicy,
     Preflight,
     SecureKey,
@@ -34,22 +35,43 @@ class NativeSmoke(unittest.TestCase):
         self.assertFalse(unavailable.satisfies(policy))
         self.assertFalse(Preflight(policy, unavailable).can_create())
 
-    def test_fido_authentication_validation(self):
+    def test_authentication_validation(self):
         for pin in (b"", b"bad\0pin", b"x" * 64):
             with self.subTest(pin_length=len(pin)), self.assertRaises(ValueError):
-                FidoAuthentication.with_pin(pin)
-        self.assertNotIn("123456", repr(FidoAuthentication.with_pin(b"123456")))
+                Authentication.pin(pin)
+        self.assertNotIn("123456", repr(Authentication.pin(b"123456")))
 
-    def test_fido_discovery_and_policy_argument(self):
-        devices = FidoDevice.discover()
-        self.assertIsInstance(devices, list)
-        self.assertTrue(all(isinstance(device, FidoDevice) for device in devices))
-        self.assertTrue(all(device.path and isinstance(device.path, str) for device in devices))
-        candidate = devices[0] if devices else FidoDevice("test-device")
+    def test_provider_discovery_and_policy_argument(self):
+        providers = KeyProvider.discover()
+        self.assertIsInstance(providers, list)
+        self.assertIsInstance(providers[0], KeyProvider)
+        self.assertEqual(providers[0].display_name(), "System authentication")
+        self.assertFalse(providers[0].accepts_pin_input())
+        self.assertFalse(hasattr(providers[0], "path"))
         with self.assertRaises(ValueError):
-            SecureKey.create_fido(candidate, policy=KeyPolicy(-1))
-        with self.assertRaises(ValueError):
-            SecureKey.open_fido(FidoDevice("bad\0path"), b"reference")
+            SecureKey.create(provider=providers[0], policy=KeyPolicy(-1))
+        pin = Authentication.pin(b"123456")
+        for key_type in (SecureKey, SigningKey):
+            with self.assertRaises(CryptsealError) as raised:
+                key_type.create(provider=KeyProvider.system(), authentication=pin)
+            self.assertEqual(raised.exception.status, Status.INVALID_ARGUMENT)
+
+    def test_selected_provider_never_falls_back_to_system_signing(self):
+        # Replace discovery only; use the real public selection/factory path.
+        with patch("cryptseal._api._fido_devices", return_value=["test-device"]):
+            provider = KeyProvider.discover()[1]
+        self.assertTrue(provider.accepts_pin_input())
+        self.assertNotIn("test-device", repr(provider))
+        self.assertFalse(SigningKey.probe(provider=provider).can_create())
+        for operation in (lambda: SigningKey.create(provider=provider),
+                          lambda: SigningKey.open(b"reference", provider=provider)):
+            with self.assertRaises(CryptsealError) as raised:
+                operation()
+            self.assertEqual(raised.exception.status, Status.UNSUPPORTED)
+        for key_type in (SecureKey, SigningKey):
+            with self.assertRaises(CryptsealError) as raised:
+                key_type.probe(KeyPolicy(Capability(1 << 31)), provider)
+            self.assertEqual(raised.exception.status, Status.INVALID_ARGUMENT)
 
     def test_probe_and_error(self):
         report = SecureKey.probe().capabilities
@@ -108,6 +130,9 @@ class NativeSmoke(unittest.TestCase):
             with self.assertRaises(CryptsealError):
                 SigningPublicKey.from_der(algorithm, b"invalid DER")
             signature = key.sign(b"approval:42")
+            with self.assertRaises(CryptsealError) as raised:
+                key.sign(b"approval:42", authentication=Authentication.pin(b"123456"))
+            self.assertEqual(raised.exception.status, Status.INVALID_ARGUMENT)
             self.assertTrue(public_key.verify(b"approval:42", signature))
             self.assertFalse(public_key.verify(b"approval:43", signature))
             self.assertFalse(public_key.verify(b"approval:42", signature[:-1]))

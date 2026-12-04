@@ -67,6 +67,10 @@ The test exercises these behaviors:
 - Map authenticator denial and timeout responses to cancellation.
 - Reject a hardware-backing requirement for a software authenticator.
 - Reject use of a copied reference with a different authenticator state.
+- Discover an opaque C++ provider, probe it for storage and signing, and use
+  the owning storage factories without backend-specific methods.
+- Reopen the owning API's record after process restart and through the C ABI.
+- Reject unsupported signing on a selected provider without system fallback.
 
 Successful CTAP responses use pqkey's cryptographic operations and randomly
 generated credential secrets. Negative cases inject protocol responses in the
@@ -79,8 +83,10 @@ model an authenticator producing a valid signature over a UV-clear response.
 The harness links the existing native object targets into a test executable.
 GNU linker's `--wrap=fido_dev_new` installs the
 [official libfido2 custom I/O and transport callbacks](https://developers.yubico.com/libfido2/Manuals/fido_dev_set_io_functions.html)
-only in that executable. A private Unix socket carries CTAP messages to the
-authenticator. Production builds have no virtual-device switch or dependency
+only in that executable. A second wrapper for `fido_dev_info_manifest` exposes
+the software authenticator to production provider discovery. A private Unix
+socket carries CTAP messages to the authenticator. Production builds have no
+virtual-device switch or dependency
 on this harness. Both test executables contain the distribution guard marker
 `CRYPTSEAL_TEST_FIXTURE_DO_NOT_DISTRIBUTE`.
 

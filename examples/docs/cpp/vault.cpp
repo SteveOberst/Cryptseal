@@ -2,49 +2,62 @@
 using namespace cryptseal;
 const KeyPolicy policy{Capability::PERSISTENT_KEYS};
 
-// #region fido
-FidoDevice selected_device(std::string_view path) {
-    for (const auto &device : FidoDevice::discover())
-        if (device.path == path)
-            return device;
-    throw std::runtime_error("Selected authenticator is not attached");
+// #region provider
+KeyProvider selected_provider(const std::string &index) {
+    const auto providers = KeyProvider::discover();
+    std::size_t end{};
+    const auto selected = std::stoul(index, &end);
+    if (end != index.size() || selected >= providers.size())
+        throw std::runtime_error("Select an index from providers");
+    return providers[selected]; // Selection for this invocation only.
 }
-SecureKey create_fido(std::string_view path,
-                      const FidoAuthentication &authentication) {
-    return SecureKey::create_fido(selected_device(path), "My app", policy,
-                                   authentication);
+SecureKey create_key(const KeyProvider &provider,
+                     const Authentication &authentication) {
+    return SecureKey::create("My app", policy, provider, authentication);
 }
-SecureKey open_fido(std::string_view path, ByteView reference) {
-    return SecureKey::open_fido(selected_device(path), reference, policy);
+SecureKey open_key(const KeyProvider &provider, ByteView reference) {
+    return SecureKey::open(reference, policy, provider);
 }
-// #endregion fido
+// #endregion provider
 
 int run_example(int argc, char **argv) {
     if (argc < 2)
-        throw std::runtime_error("Use init/read/fido-init/fido-read");
+        throw std::runtime_error("Use init/read/providers/provider-init/read");
     const std::string mode = argv[1];
-    const bool external = mode.starts_with("fido-");
-    if (external && argc != 3)
-        throw std::runtime_error("Pass DEVICE_PATH");
-    const auto pin = external ? files::pin() : ByteBuffer{};
-    const auto authentication = pin.empty() ? FidoAuthentication::built_in_uv()
-        : FidoAuthentication::with_pin(pin);
+    if (mode == "providers") {
+        std::size_t index = 0;
+        for (const auto &provider : KeyProvider::discover()) {
+            const auto report = SecureKey::probe(policy, provider).capabilities;
+            std::cout << index++ << ": " << provider.display_name() << " ("
+                      << static_cast<int>(report.availability) << ")\n";
+        }
+        return 0;
+    }
+    const bool selected = mode.starts_with("provider-");
+    if (selected && argc < 3)
+        throw std::runtime_error("Pass PROVIDER_INDEX [--pin]");
+    const auto provider = selected ? selected_provider(argv[2])
+                                   : KeyProvider::system();
+    auto authentication = Authentication::automatic();
+    if (argc > 3 && std::string_view(argv[3]) == "--pin") {
+        if (!provider.accepts_pin_input())
+            throw std::runtime_error("Provider uses system authentication UI");
+        authentication = Authentication::pin(files::pin());
+    }
     const auto aad = files::bytes("settings:1:account-42");
-    if (mode == "init" || mode == "fido-init") {
+    if (mode == "init" || mode == "provider-init") {
         files::absent("key.ref");
         files::absent("record.cse");
-        auto key = external ? create_fido(argv[2], authentication)
-                            : SecureKey::create("My app", policy);
+        auto key = create_key(provider, authentication);
         // #region enroll
         files::save("key.ref", key.reference());
         const auto data = files::bytes("private setting");
         files::save("record.cse", key.protect(data, aad, authentication));
         // #endregion enroll
         std::cout << "Saved; run read in a separate process\n";
-    } else if (mode == "read" || mode == "fido-read") {
+    } else if (mode == "read" || mode == "provider-read") {
         const auto reference = files::read("key.ref");
-        auto key = external ? open_fido(argv[2], reference)
-                            : SecureKey::open(reference, policy);
+        auto key = open_key(provider, reference);
         // #region reopen
         const auto plaintext =
             key.unprotect(files::read("record.cse"), aad, authentication);

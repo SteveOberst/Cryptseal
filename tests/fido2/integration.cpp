@@ -1,5 +1,6 @@
 #include "transport.h"
 #include <cryptseal/cryptseal.h>
+#include <cryptseal/cryptseal.hpp>
 #include <cryptseal/internal/fido_backend.h>
 #include <fido.h>
 #include <fido/err.h>
@@ -118,6 +119,39 @@ void initial(const char* const path, const std::filesystem::path& records) {
     require(capabilities.availability == CS_AVAILABILITY_UNAVAILABLE && capabilities.reason == CS_PIN_REQUIRED,
             "unconfigured PIN is reported before enrollment");
     set_pin(path);
+    const auto providers = cryptseal::KeyProvider::discover();
+    require(providers.size() == 2 && !providers[0].accepts_pin_input() &&
+            providers[1].accepts_pin_input(), "opaque provider discovery and input metadata");
+    const auto& provider = providers[1];
+    const cryptseal::KeyPolicy selected_policy{cryptseal::Capability::USER_VERIFICATION_REQUIRED |
+                                              cryptseal::Capability::PERSISTENT_KEYS};
+    require(cryptseal::SecureKey::probe(selected_policy, provider).can_create(),
+            "generic provider storage preflight");
+    require(!cryptseal::SigningKey::probe({}, provider).can_create(),
+            "selected provider signing is unsupported without fallback");
+    try {
+        static_cast<void>(cryptseal::SigningKey::create({}, {}, provider));
+        throw std::runtime_error("Unsupported provider silently selected signing");
+    } catch (const cryptseal::NativeError& error) {
+        require(error.status() == cryptseal::Status::UNSUPPORTED, "no signing provider fallback");
+    }
+    const auto authentication = cryptseal::Authentication::pin(view(pin));
+    auto owned = cryptseal::SecureKey::create("Provider integration", selected_policy,
+                                             provider, authentication);
+    const auto owned_reference = owned.reference();
+    try {
+        static_cast<void>(cryptseal::SecureKey::open(owned_reference));
+        throw std::runtime_error("Missing provider silently selected a credential");
+    } catch (const cryptseal::NativeError& error) {
+        require(error.status() == cryptseal::Status::DEVICE_REQUIRED, "reopening needs explicit provider selection");
+    }
+    const auto owned_ciphertext = owned.protect(view(sample), view(context), authentication);
+    require(owned.unprotect(owned_ciphertext, view(context), authentication) ==
+                Bytes(view(sample).begin(), view(sample).end()), "generic provider owning round trip");
+    owned.close();
+    unprotect(open(path, owned_reference), owned_ciphertext);
+    write(records / "provider-reference.bin", owned_reference);
+    write(records / "provider-ciphertext.bin", owned_ciphertext);
     expect(cs_fido_probe(path, &capabilities), CS_OK, "probe PIN-configured authenticator");
     require(capabilities.availability == CS_AVAILABILITY_CANDIDATE && (capabilities.enforced & policy) == policy,
             "PIN, UV and persistence are available");
@@ -201,11 +235,18 @@ int main(const int argc, char** const argv) {
         std::puts("CRYPTSEAL_TEST_FIXTURE_DO_NOT_DISTRIBUTE");
         if (argc != 4) throw std::runtime_error("Usage: cryptseal-fido2-integration SOCKET RECORDS {initial|reopen|other-device}");
         const std::filesystem::path records(argv[2]);
+        authenticator_discover(argv[1]);
         const std::string_view command(argv[3]);
         if (command == "initial") initial(argv[1], records);
         else if (command == "reopen") {
             const auto key = open(argv[1], read(records / "reference.bin"));
             unprotect(key, read(records / "ciphertext.bin"));
+            const auto providers = cryptseal::KeyProvider::discover();
+            require(providers.size() == 2, "provider rediscovered after process restart");
+            const auto owned = cryptseal::SecureKey::open(read(records / "provider-reference.bin"), {}, providers[1]);
+            require(owned.unprotect(read(records / "provider-ciphertext.bin"), view(context),
+                        cryptseal::Authentication::pin(view(pin))) == Bytes(view(sample).begin(), view(sample).end()),
+                    "generic provider reference and ciphertext survive process restart");
             std::puts("PASS persisted credential after client and authenticator process restart");
         } else if (command == "other-device") {
             set_pin(argv[1]);
