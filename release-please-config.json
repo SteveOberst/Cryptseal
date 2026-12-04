@@ -10,8 +10,7 @@
   "force-tag-creation": true,
   "packages": {
     ".": {
-      "release-type": "simple",
-      "release-as": "0.1.0-beta.1"
+      "release-type": "simple"
     }
   }
 }
