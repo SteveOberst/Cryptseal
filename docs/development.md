@@ -20,6 +20,8 @@ diagnostics for these sources. Reload CMake after changing the toolchain.
 
 Prepare the platform dependencies for the mechanism you build:
 
+For supported hardware, see [JVM hardware acceptance](guides/hardware-acceptance.md).
+
 | Platform | Toolchain and dependencies |
 | --- | --- |
 | Windows x64 | An x64 Visual Studio developer shell with MSVC or compatible clang-cl, Windows SDK, and C++/WinRT headers. Development builds use SDK 10.0.26100. MinGW is rejected. External FIDO2 additionally needs the official Windows libfido2 SDK. |
