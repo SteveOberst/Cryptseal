@@ -153,7 +153,7 @@ Backend identifiers have these meanings:
 | 4 | `WINDOWS_HELLO` | Windows Hello Key Credential Manager; used by encryption and signing. |
 | 5 | `WINDOWS_HELLO_TPM` | Windows storage combines Hello verification with an additional TPM decryption key. |
 | 6 | `WINDOWS_TPM` | Windows storage uses a TPM 2.0 key with no user verification. |
-| 7 | `LINUX_TPM` | Identifier reserved for TPM 2.0 storage on Linux. |
+| 7 | `LINUX_TPM` | Linux TPM 2.0 storage with a device-bound owner-hierarchy primary key. |
 | 8 | `SECURE_ENCLAVE_SILENT` | Identifier reserved for Secure Enclave storage without user verification. |
 
 ### Silent storage
@@ -170,6 +170,16 @@ evaluates the saved key rather than enrolling a replacement. A provider that nee
 interaction returns an error. On a system without a silent storage implementation,
 the policy probe returns an unsupported or unavailable report. Probes never
 enroll a key.
+
+On Linux, this policy uses the TPM 2.0 resource-manager device at
+`/dev/tpmrm0` through tpm2-tss. The library loads the TPM provider at runtime;
+missing tpm2-tss libraries or a missing device make this backend unavailable
+without preventing other backends from loading. Enrollment and opening verify
+the name of a TPM owner-hierarchy primary key before enforcing hardware and
+device binding. This is local provider evidence, not a TPM attestation. The
+opaque reference is a bounded versioned identifier for that primary key; it
+does not identify a separately deletable credential. Deleting the reference
+cannot revoke copies of it. The Linux backend does not support gate checks.
 
 `ENCRYPTION_WITHOUT_AUTHENTICATION` describes protection only.
 `SILENT_OPERATIONS` also covers decryption and key setup. A synchronous silent
