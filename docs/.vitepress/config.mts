@@ -56,7 +56,8 @@ export default defineConfig({
               { text: 'Save and reopen secrets', link: '/guides/key-lifecycle' },
               { text: 'Associated data', link: '/guides/associated-data' },
               { text: 'Choose a key provider', link: '/guides/providers' },
-              { text: 'Choose a security policy', link: '/guides/choose-policy' }
+              { text: 'Choose a security policy', link: '/guides/choose-policy' },
+              { text: 'Manage native prompts', link: '/guides/native-prompts' }
             ]
           },
           {

@@ -214,4 +214,23 @@ jbyteArray transformWithPin(JNIEnv *env, jlong value, jbyteArray input, jbyteArr
     });
 }
 
+cs_operation* operationHandle(const jlong handle) noexcept {
+    return reinterpret_cast<cs_operation*>(static_cast<uintptr_t>(handle));
+}
+
+jbyteArray transformWithOptions(JNIEnv* env, jlong value, jbyteArray input, jbyteArray aad,
+                                jlong request, bool protect) {
+    return jni<jbyteArray>(env, [&] {
+        Input context;
+        Input data(protect);
+        context.read(env, aad, CS_MAX_AAD);
+        data.read(env, input, protect ? CS_MAX_PAYLOAD : CS_MAX_CIPHERTEXT);
+        NativeBuffer buffer;
+        const auto transform = protect ? cs_protect_with_options : cs_unprotect_with_options;
+        check(transform(key(value), data.bytes.data(), data.bytes.size(), context.bytes.data(),
+                        context.bytes.size(), operationHandle(request), &buffer.buffer));
+        return buffer.java(env);
+    });
+}
+
 } // namespace

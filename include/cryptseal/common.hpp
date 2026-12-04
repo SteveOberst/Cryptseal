@@ -28,7 +28,8 @@ enum class Status : std::uint32_t {
     TPM_PROVIDER_UNAVAILABLE = CS_TPM_PROVIDER_UNAVAILABLE,
     HELLO_NOT_CONFIGURED = CS_HELLO_NOT_CONFIGURED, SECURE_ENCLAVE_MISSING = CS_SECURE_ENCLAVE_MISSING,
     BIOMETRY_NOT_ENROLLED = CS_BIOMETRY_NOT_ENROLLED, ENTITLEMENT_MISSING = CS_ENTITLEMENT_MISSING,
-    AUTHENTICATOR_LOCKED = CS_AUTHENTICATOR_LOCKED, INTERACTION_REQUIRED = CS_INTERACTION_REQUIRED
+    AUTHENTICATOR_LOCKED = CS_AUTHENTICATOR_LOCKED, INTERACTION_REQUIRED = CS_INTERACTION_REQUIRED,
+    TIMED_OUT = CS_TIMED_OUT, LIBRARY_NOT_LOADED = CS_LIBRARY_NOT_LOADED
 };
 
 enum class Backend : std::uint32_t {
@@ -89,6 +90,14 @@ struct Capabilities {
             CS_DELETE_CREDENTIAL | CS_TPM_CREDENTIAL_REPORTED | CS_USER_VERIFICATION_REQUESTED | CS_TPM_2_PRESENT |
             CS_SILENT_OPERATIONS;
         return static_cast<Capability>(known & ~static_cast<std::uint32_t>(enforced | reported | unavailable));
+    }
+    /** Windows can try to activate a caller-owned window before the prompt. */
+    [[nodiscard]] bool supports_foreground_hint() const noexcept {
+        return backend == Backend::WINDOWS_HELLO || backend == Backend::WINDOWS_HELLO_TPM;
+    }
+    /** The provider can receive a cancellation request while authentication is pending. */
+    [[nodiscard]] bool supports_prompt_cancellation() const noexcept {
+        return supports_foreground_hint();
     }
 };
 

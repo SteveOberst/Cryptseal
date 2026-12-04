@@ -13,6 +13,8 @@ choose a guide:
   and reject modified or misplaced ciphertext.
 - [Choose a key provider](../guides/providers.md): select system authentication
   or a discovered authenticator through the same key API.
+- [Manage native prompts](../guides/native-prompts.md): run interactive calls on
+  a worker and handle cancellation.
 
 For exact parameters and ownership, see the [Python](../reference/python.md),
 [JVM](../reference/jvm.md), or [C++](../reference/cpp.md) reference. C

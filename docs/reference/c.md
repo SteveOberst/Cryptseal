@@ -215,6 +215,27 @@ FIDO2; decryption requires the selected mechanism's protected operation.
 Wrong-key, authentication, cancellation, and tag failures have separate
 [statuses](../errors.md).
 
+## Configure one operation
+
+Allocate a `cs_operation` with `cs_operation_create(reason, reason_size,
+parent_window, timeout_ms, &operation)`. Pass an optional UTF-8 prompt reason of
+up to 256 bytes without ASCII control characters. Pass a same-process HWND as
+`parent_window` on Windows or zero to omit it. The timeout starts at the native
+call in milliseconds. Use zero for no deadline.
+
+Pass the operation once to `cs_key_create_with_options`,
+`cs_protect_with_options`, `cs_unprotect_with_options`,
+`cs_signing_key_create_with_options`, or `cs_sign_with_options`. These entry
+points take the same key, data, and output arguments as their basic variants,
+with `operation` before the output argument. They support built-in providers.
+
+Call `cs_operation_cancel(operation)` from another thread to request
+cancellation. Keep the operation and key alive until the call and all
+cancellation requests return, then call `cs_operation_close(operation)`. A
+cancelled or expired call returns `CS_CANCELLED` or `CS_TIMED_OUT` when it
+observes the request. The platform controls when any system prompt closes.
+See [Manage native prompts](../guides/native-prompts.md).
+
 ## Check, delete, and release
 
 The remaining lifecycle functions are:

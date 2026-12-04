@@ -1,6 +1,7 @@
 #include "storage.h"
 #include "policy.h"
 #include <cryptseal/internal/fido_backend.h>
+#include <cryptseal/internal/operation.h>
 namespace cryptseal {
 namespace {
 constexpr std::array<Byte, 4> key_magic{'C', 'S', 'K', 1};
@@ -37,6 +38,7 @@ StorageKey StorageKey::create(const View display_name, const uint32_t required) 
     key.reference.push_back(selected.backend);
     const auto reference = selected.create(display_name, capabilities);
     try {
+        checkpoint();
         require_policy(capabilities, required);
         require(!reference.empty() && reference.size() <= CS_MAX_REFERENCE - key_prefix,
                 CS_PLATFORM_ERROR);
@@ -46,7 +48,9 @@ StorageKey StorageKey::create(const View display_name, const uint32_t required) 
         try {
             selected.delete_key(reference);
         } catch (const Error& cleanup) {
-            throw Error{CS_PLATFORM_ERROR, cleanup.native_detail};
+            if (cleanup.status != CS_UNSUPPORTED || current_operation == nullptr ||
+                current_operation->status() == CS_OK)
+                throw Error{CS_PLATFORM_ERROR, cleanup.native_detail};
         } catch (...) {
             throw Error{CS_PLATFORM_ERROR};
         }

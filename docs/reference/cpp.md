@@ -124,6 +124,15 @@ the key and reference don't retain it. System providers reject supplied PINs
 with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions::create(reason, timeout_ms, parent_window)` configures an
+optional prompt reason, deadline, and Windows foreground hint. Pass it as the
+last argument to a built-in `SecureKey::create`, `protect`, `unprotect`,
+`SigningKey::create`, or `sign` call. Keep the key and options alive until the
+call returns. `cancel()` requests cancellation from another thread. Create new
+options for each call. See [Manage native prompts](../guides/native-prompts.md).
+
 ## Use a signing key
 
 `SigningKey::algorithm()` returns `SigningAlgorithm`; `public_key()` returns

@@ -22,6 +22,9 @@ CS_API cs_status cs_signing_probe_for_policy(uint32_t required, cs_capabilities 
 /* Signing keys have a separate purpose, reference format, and credential namespace. */
 CS_API cs_status cs_signing_key_create(const uint8_t *label, size_t label_size,
                                       uint32_t required, cs_signing_key **out);
+CS_API cs_status cs_signing_key_create_with_options(const uint8_t *label, size_t label_size,
+                                                    uint32_t required, cs_operation *operation,
+                                                    cs_signing_key **out);
 CS_API cs_status cs_signing_key_open(const uint8_t *reference, size_t size,
                                     uint32_t required, cs_signing_key **out);
 CS_API cs_status cs_signing_key_capabilities(const cs_signing_key *key, cs_capabilities *out);
@@ -34,6 +37,8 @@ CS_API cs_status cs_signing_public_key_validate(uint32_t algorithm, const uint8_
                                                size_t public_key_size);
 /* Signs the message with SHA-256. RSA signatures are raw bytes; ECDSA signatures are DER. */
 CS_API cs_status cs_sign(const cs_signing_key *key, const uint8_t *data, size_t size, cs_buffer *out);
+CS_API cs_status cs_sign_with_options(const cs_signing_key *key, const uint8_t *data, size_t size,
+                                     cs_operation *operation, cs_buffer *out);
 /* Offline verification; no credential, authenticator, or authentication UI is needed.
  * Returns CS_INVALID_SIGNATURE for a signature mismatch. */
 CS_API cs_status cs_verify(uint32_t algorithm, const uint8_t *public_key, size_t public_key_size,

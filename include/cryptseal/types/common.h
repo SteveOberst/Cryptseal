@@ -52,7 +52,9 @@ enum {
   CS_BIOMETRY_NOT_ENROLLED = 29,
   CS_ENTITLEMENT_MISSING = 30,
   CS_AUTHENTICATOR_LOCKED = 31,
-  CS_INTERACTION_REQUIRED = 32
+  CS_INTERACTION_REQUIRED = 32,
+  CS_TIMED_OUT = 33,
+  CS_LIBRARY_NOT_LOADED = 34
 };
 
 enum {
@@ -99,6 +101,14 @@ typedef struct cs_capabilities {
 } cs_capabilities;
 
 typedef struct cs_buffer { uint8_t *data; size_t size; } cs_buffer;
+typedef struct cs_operation cs_operation;
+/* Configures one call. Zero timeout leaves the call without a deadline.
+ * The owner keeps the operation alive until use and cancellation complete. */
+CS_API cs_status cs_operation_create(const uint8_t *reason, size_t reason_size,
+                                     uint64_t parent_window, uint32_t timeout_ms,
+                                     cs_operation **out);
+CS_API void cs_operation_cancel(cs_operation *operation);
+CS_API void cs_operation_close(cs_operation *operation);
 CS_API uint32_t cs_abi_version(void);
 CS_API const char *cs_status_message(cs_status status);
 /* OS detail for the last status-returning operation on this thread, or zero.

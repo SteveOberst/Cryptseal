@@ -50,6 +50,24 @@ class Smoke {
         }
     }
 
+    private static void operationOptions() {
+        var canceled = OperationOptions.create();
+        canceled.cancel();
+        expect(Status.CANCELLED, () -> SecureKey.create("",
+                KeyPolicy.DEFAULT, KeyProvider.system(), Authentication.automatic(), canceled));
+        expect(Status.INVALID_ARGUMENT, () -> SecureKey.create("",
+                KeyPolicy.DEFAULT, KeyProvider.system(), Authentication.automatic(), canceled));
+        try (var key = SecureKey.create()) {
+            var input = new byte[] {1, 2, 3};
+            var aad = new byte[0];
+            var encrypted = key.protect(input, aad, Authentication.automatic(),
+                    OperationOptions.create());
+            var output = key.unprotect(encrypted, aad, Authentication.automatic(),
+                    OperationOptions.create());
+            if (!Arrays.equals(input, output)) throw new AssertionError("Operation context round trip");
+        }
+    }
+
     public static void main(String[] args) throws InterruptedException {
         String selection = System.getProperty("cryptseal.binding", "auto");
         String expectedBinding = System.getProperty("cryptseal.test.binding", selection);
@@ -85,6 +103,7 @@ class Smoke {
             return;
         }
         signing();
+        operationOptions();
         expect(Status.SECURITY_POLICY, () -> SecureKey.create(
                 new KeyPolicy(Set.of(Capability.FRESH_USER_VERIFICATION))).close());
         expect(Status.INVALID_ARGUMENT, () -> SecureKey.create("bad\nlabel", KeyPolicy.DEFAULT).close());

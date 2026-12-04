@@ -123,6 +123,15 @@ Keys and references don't retain the input. System providers reject supplied
 PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions.create(String reason, int timeoutMs, long parentWindow)`
+creates single-use options for a built-in provider. Overloads omit trailing
+arguments and default to an empty reason, no deadline, and no foreground hint.
+Pass the object after `Authentication` to `SecureKey.create`, `protect`,
+`unprotect`, `SigningKey.create`, or `sign`. Invoke `cancel()` from another
+thread to request cancellation. See [Manage native prompts](../guides/native-prompts.md).
+
 ## Sign and verify data
 
 `SigningKey` adds `SigningAlgorithm algorithm()`,
@@ -152,8 +161,10 @@ hexadecimal codes. See [Handle errors](../errors.md) and [limits](c.md#limits).
 
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid
-authenticator PINs throw `IllegalArgumentException`. Operations and closure on
-one key are serialized. Calls are synchronous and can wait for interaction.
+authenticator PINs throw `IllegalArgumentException`. Operations on one key are
+serialized. `close()` rejects subsequent operations and defers native release
+until the active call returns. Use `OperationOptions.cancel()` to request
+cancellation separately. Calls are synchronous and can wait for interaction.
 Application-owned arrays and authentication values aren't automatically wiped.
 
 The `internal` and `jna.internal` packages contain transport details. The

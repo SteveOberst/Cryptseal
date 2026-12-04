@@ -19,6 +19,11 @@ NAMES = {
     'cs_signing_key_algorithm': 'signingAlgorithm', 'cs_signing_key_reference': 'signingReference',
     'cs_signing_public_key': 'signingPublicKey', 'cs_sign': 'sign', 'cs_verify': 'verifySignature',
     'cs_signing_key_delete': 'signingDelete', 'cs_signing_key_close': 'signingClose',
+    'cs_operation_create': 'operationCreate', 'cs_operation_cancel': 'operationCancel',
+    'cs_operation_close': 'operationClose',
+    'cs_key_create_with_options': 'createWithOptions',
+    'cs_protect_with_options': 'protectWithOptions', 'cs_unprotect_with_options': 'unprotectWithOptions',
+    'cs_signing_key_create_with_options': 'signingCreateWithOptions', 'cs_sign_with_options': 'signWithOptions',
 }
 OMITTED = {'cs_abi_version', 'cs_status_message', 'cs_last_native_detail', 'cs_buffer_free',
            'cs_probe', 'cs_key_create', 'cs_fido_probe', 'cs_signing_probe'}
@@ -53,9 +58,11 @@ def methods():
                 continue
             if param == 'out':
                 returned = {'cs_capabilities*': 'int[]', 'cs_buffer*': 'byte[]',
-                            'cs_key**': 'long', 'cs_signing_key**': 'long', 'uint32_t*': 'int'}[kind]
+                            'cs_key**': 'long', 'cs_signing_key**': 'long', 'cs_operation**': 'long',
+                            'uint32_t*': 'int'}[kind]
                 continue
-            converted = {'constuint8_t*': 'byte[]', 'uint32_t': 'int', 'constchar*': 'String',
+            converted = {'constuint8_t*': 'byte[]', 'uint32_t': 'int', 'uint64_t': 'long',
+                         'cs_operation*': 'long', 'constchar*': 'String',
                          'cs_key*': 'long', 'constcs_key*': 'long',
                          'cs_signing_key*': 'long', 'constcs_signing_key*': 'long'}[kind]
             renamed = {'key': 'handle', 'device_path': 'path', 'data': 'input', 'public_key': 'publicKey'}.get(param, param)
@@ -73,7 +80,9 @@ def ctypes_source():
              'cs_signing_key*': 'c.c_void_p', 'constcs_signing_key*': 'c.c_void_p',
              'cs_key**': 'c.POINTER(c.c_void_p)', 'cs_signing_key**': 'c.POINTER(c.c_void_p)',
              'uint32_t*': 'c.POINTER(c.c_uint32)', 'cs_capabilities*': 'c.POINTER(Report)',
-             'cs_buffer*': 'c.POINTER(Buffer)', 'void': 'None'}
+             'cs_buffer*': 'c.POINTER(Buffer)', 'void': 'None',
+             'uint64_t': 'c.c_uint64', 'cs_operation*': 'c.c_void_p',
+             'cs_operation**': 'c.POINTER(c.c_void_p)'}
     text = '# Generated from the C ABI by tools/generate_api.py; do not edit.\nimport ctypes as c\nfrom ._abi_values import CS_ABI_VERSION\n\n\ndef bind(lib, Report, Buffer):\n'
     for symbol,(returned,params) in declarations().items():
         args = []

@@ -42,6 +42,8 @@ C constants use `CS_` plus each name in this table. Python `Status` and JVM
 | 30 | `ENTITLEMENT_MISSING` | The host process lacks a required entitlement. |
 | 31 | `AUTHENTICATOR_LOCKED` | The provider reports a locked authenticator. Keep the saved record and follow the platform recovery flow. |
 | 32 | `INTERACTION_REQUIRED` | The provider requires UI for an operation that disallows it. Preserve the saved record. |
+| 33 | `TIMED_OUT` | The Cryptseal operation deadline passed. Preserve the saved record and offer a retry. |
+| 34 | `LIBRARY_NOT_LOADED` | The JVM SDK couldn't load the native library. Inspect the load status and retain the saved record. |
 
 The OS can conflate cancellation, denial, timeouts, and credential availability.
 Treat the status as the library's mapping of that result, not a reconstruction

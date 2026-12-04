@@ -1,5 +1,6 @@
 #include "abi_support.h"
 #include "signing.h"
+#include <cryptseal/internal/operation.h>
 using namespace cryptseal;
 using namespace cryptseal::abi;
 struct cs_signing_key {
@@ -27,6 +28,17 @@ cs_status cs_signing_key_create(const uint8_t *label, const size_t size, const u
         clear(out);
         *out =
             new cs_signing_key{SigningKeyState::create(input(label, size, CS_MAX_LABEL), required)};
+    });
+}
+cs_status cs_signing_key_create_with_options(const uint8_t *label, const size_t size,
+                                             const uint32_t required, cs_operation *operation,
+                                             cs_signing_key **out) {
+    return boundary([&] {
+        clear(out);
+        const auto request = start(operation);
+        const OperationScope scope(&request);
+        checkpoint();
+        *out = new cs_signing_key{SigningKeyState::create(input(label, size, CS_MAX_LABEL), required)};
     });
 }
 
@@ -88,6 +100,18 @@ cs_status cs_sign(const cs_signing_key *key, const uint8_t *data, const size_t s
     return boundary([&] {
         clear(out);
         output(state(key).sign(input(data, size, CS_MAX_PAYLOAD)), out);
+    });
+}
+cs_status cs_sign_with_options(const cs_signing_key *key, const uint8_t *data, const size_t size,
+                              cs_operation *operation, cs_buffer *out) {
+    return boundary([&] {
+        clear(out);
+        const auto request = start(operation);
+        const OperationScope scope(&request);
+        checkpoint();
+        const auto signature = state(key).sign(input(data, size, CS_MAX_PAYLOAD));
+        checkpoint();
+        output(signature, out);
     });
 }
 

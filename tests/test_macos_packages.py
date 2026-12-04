@@ -28,11 +28,15 @@ class MacosExportAuditTests(unittest.TestCase):
 
     def test_feature_headers_supply_the_public_exports(self):
         exports = packages.required_exports()
-        self.assertEqual(len(exports), 38)
+        self.assertEqual(len(exports), 46)
         self.assertIn('_cs_probe_for_policy', exports)
         self.assertIn('_cs_key_delete_reference', exports)
         self.assertTrue({'_cs_abi_version', '_cs_protect', '_cs_fido_create',
-                         '_cs_sign', '_cs_verify'} <= exports)
+                         '_cs_sign', '_cs_verify', '_cs_operation_create',
+                         '_cs_operation_cancel', '_cs_operation_close',
+                         '_cs_key_create_with_options', '_cs_protect_with_options',
+                         '_cs_unprotect_with_options', '_cs_signing_key_create_with_options',
+                         '_cs_sign_with_options'} <= exports)
         self.assertNotIn('_cs_mac_probe', exports)
 
     def test_export_audit_accepts_manifest_and_rejects_missing_function(self):

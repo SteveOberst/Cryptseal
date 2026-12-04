@@ -1,4 +1,5 @@
 #include "hello_signing.h"
+#include <cryptseal/internal/operation.h>
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -119,7 +120,9 @@ auto runtime(Function function) {
     // required on a JVM, Python, or GUI caller thread. There is no global thread owner.
     const auto owner = acquire_runtime();
     using Result = std::invoke_result_t<Function>;
-    const auto task = std::make_shared<std::packaged_task<Result()>>([function = std::move(function)] {
+    const auto request = current_operation;
+    const auto task = std::make_shared<std::packaged_task<Result()>>([function = std::move(function), request] {
+        const OperationScope scope(request);
         try { return function(); }
         catch (const winrt::hresult_error& error) {
             const auto code = static_cast<uint32_t>(error.code().value);
@@ -132,6 +135,38 @@ auto runtime(Function function) {
     auto future = task->get_future();
     owner->submit([task] { (*task)(); });
     return future.get();
+}
+
+void prepare_interaction() {
+    checkpoint();
+    if (current_operation == nullptr || current_operation->options->parent_window == 0) return;
+    const auto parent = reinterpret_cast<HWND>(
+        static_cast<uintptr_t>(current_operation->options->parent_window));
+    DWORD process = 0;
+    require(GetWindowThreadProcessId(parent, &process) != 0 &&
+            process == GetCurrentProcessId(), CS_INVALID_ARGUMENT);
+    // KeyCredentialManager has no HWND parameter. This can only activate
+    // the owning application before Windows decides where to show the prompt.
+    (void)SetForegroundWindow(parent);
+}
+
+template <class Async>
+auto await_interaction(const Async& pending) {
+    if (current_operation != nullptr) {
+        while (pending.Status() == winrt::Windows::Foundation::AsyncStatus::Started) {
+            if (current_operation->status() != CS_OK) {
+                pending.Cancel();
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    }
+    try {
+        return pending.get();
+    } catch (const winrt::hresult_error&) {
+        checkpoint();
+        throw;
+    }
 }
 
 void check(const KeyCredentialStatus status) {
@@ -368,10 +403,13 @@ NativeCapabilities probe() {
 Bytes create_storage(const View label, const View identifier) {
     return runtime([&] {
         const auto name = make_name(label, false, identifier);
-        const auto result = KeyCredentialManager::RequestCreateAsync(winrt::to_hstring(name),
-            KeyCredentialCreationOption::FailIfExists).get();
+        prepare_interaction();
+        const auto result = await_interaction(KeyCredentialManager::RequestCreateAsync(
+            winrt::to_hstring(name), KeyCredentialCreationOption::FailIfExists));
+        if (result.Status() != KeyCredentialStatus::Success) checkpoint();
         check(result.Status());
         try {
+            checkpoint();
             const auto public_key = copy(result.Credential().RetrievePublicKey());
             CngKey validation;
             import_key(public_key, validation);
@@ -420,16 +458,19 @@ void derive(const View reference_bytes, const View salt, const Output key) {
     const auto input = message(salt);
     runtime([&] {
         const auto native_key = credential(reference);
+        prepare_interaction();
         HELLO_TRACE("Requesting Hello signature.");
         const auto operation = native_key.RequestSignAsync(CryptographicBuffer::CreateFromByteArray(input));
         HELLO_TRACE("Waiting for Hello signature.");
-        const auto result = operation.get();
+        const auto result = await_interaction(operation);
+        if (result.Status() != KeyCredentialStatus::Success) checkpoint();
         check(result.Status());
         HELLO_TRACE("Received Hello signature.");
         const auto signature = result.Result();
         require(signature != nullptr, CS_UNSUPPORTED);
         // The WinRT buffer also contains secret material and is wiped on every exit path.
         struct Clear { Output bytes; ~Clear() { wipe(bytes); } } clear{{signature.data(), signature.Length()}};
+        checkpoint();
         require(signature.Length() == rsa_signature_size, CS_UNSUPPORTED);
         const View signature_bytes(signature.data(), signature.Length());
         verify(reference.public_key, input, signature_bytes);
@@ -515,12 +556,16 @@ void derive_storage_tpm(const View bytes, const View reference_digest, const Vie
     input.insert(input.end(), salt.begin(), salt.end());
     const Reference reference(bytes);
     runtime([&] {
-        const auto result = credential(reference).RequestSignAsync(
-            CryptographicBuffer::CreateFromByteArray(input)).get();
+        const auto native_key = credential(reference);
+        prepare_interaction();
+        const auto result = await_interaction(native_key.RequestSignAsync(
+            CryptographicBuffer::CreateFromByteArray(input)));
+        if (result.Status() != KeyCredentialStatus::Success) checkpoint();
         check(result.Status());
         const auto signature = result.Result();
         require(signature != nullptr, CS_UNSUPPORTED);
         struct Clear { Output bytes; ~Clear() { wipe(bytes); } } clear{{signature.data(), signature.Length()}};
+        checkpoint();
         require(signature.Length() == rsa_signature_size, CS_UNSUPPORTED);
         const View signature_bytes(signature.data(), signature.Length());
         verify(reference.public_key, input, signature_bytes);
@@ -534,10 +579,13 @@ void derive_storage_tpm(const View bytes, const View reference_digest, const Vie
 Bytes create_signing(const View label, NativeCapabilities& report) {
     const auto reference = runtime([&] {
         const auto name = make_name(label, true);
-        const auto result = KeyCredentialManager::RequestCreateAsync(winrt::to_hstring(name),
-            KeyCredentialCreationOption::FailIfExists).get();
+        prepare_interaction();
+        const auto result = await_interaction(KeyCredentialManager::RequestCreateAsync(
+            winrt::to_hstring(name), KeyCredentialCreationOption::FailIfExists));
+        if (result.Status() != KeyCredentialStatus::Success) checkpoint();
         check(result.Status());
         try {
+            checkpoint();
             const auto public_key = copy(result.Credential().RetrievePublicKey());
             CngKey validation;
             import_key(public_key, validation);
@@ -571,8 +619,11 @@ Bytes signing_public_key(const View bytes) {
 Bytes sign_message(const View bytes, const View input) {
     const Reference reference(bytes, true);
     return runtime([&] {
-        const auto operation = credential(reference).RequestSignAsync(CryptographicBuffer::CreateFromByteArray(input));
-        const auto result = operation.get();
+        const auto key = credential(reference);
+        prepare_interaction();
+        const auto operation = key.RequestSignAsync(CryptographicBuffer::CreateFromByteArray(input));
+        const auto result = await_interaction(operation);
+        checkpoint();
         check(result.Status());
         const auto signature = result.Result();
         require(signature != nullptr && signature.Length() == rsa_signature_size, CS_UNSUPPORTED);

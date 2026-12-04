@@ -66,11 +66,11 @@ int main() {
     cs_buffer_free(nullptr);
     cs_key_close(nullptr);
     CHECK(cs_abi_version() == CS_ABI_VERSION);
+    CHECK(cs_status_message(CS_UNAVAILABLE) != nullptr);
+    CHECK(cs_last_native_detail() == 0x80090016u);
     cs_capabilities incompatible{};
     CHECK(cs_probe_for_policy(CS_SILENT_OPERATIONS | CS_USER_VERIFICATION_REQUIRED,
                               &incompatible) == CS_INVALID_ARGUMENT);
-    CHECK(cs_status_message(CS_UNAVAILABLE) != nullptr);
-    CHECK(cs_last_native_detail() == 0x80090016u);
     cs_capabilities invalid_report{};
     invalid_report.backend = 99;
     CHECK(cs_key_capabilities(nullptr, &invalid_report) == CS_INVALID_ARGUMENT);
@@ -94,6 +94,13 @@ int main() {
     cs_key* second = nullptr;
     CHECK(cryptseal_fixture_create_attempts() == 0);
     CHECK(cryptseal_fixture_delete_attempts() == 0);
+    cs_operation* canceled = nullptr;
+    CHECK(cs_operation_create(nullptr, 0, 0, 0, &canceled) == CS_OK);
+    cs_operation_cancel(canceled);
+    CHECK(cs_key_create_with_options(nullptr, 0, 0, canceled, &first) == CS_CANCELLED);
+    CHECK(first == nullptr && cryptseal_fixture_create_attempts() == 0);
+    CHECK(cs_key_create_with_options(nullptr, 0, 0, canceled, &first) == CS_INVALID_ARGUMENT);
+    cs_operation_close(canceled);
     CHECK(cs_key_create( CS_NON_EXPORTABLE_KEY, &first) == CS_PLATFORM_ERROR);
     CHECK(!first);
     CHECK(cryptseal_fixture_create_attempts() == 1);
@@ -126,6 +133,13 @@ int main() {
     CHECK(cs_unprotect(first, ciphertext.data(), ciphertext.size(), aad.data(), aad.size(), &result) == CS_OK);
     CHECK(std::ranges::equal(plain, View(result.data, result.size)));
     cs_buffer_free(&result);
+    cs_operation* canceled_open = nullptr;
+    CHECK(cs_operation_create(nullptr, 0, 0, 0, &canceled_open) == CS_OK);
+    cs_operation_cancel(canceled_open);
+    CHECK(cs_unprotect_with_options(first, ciphertext.data(), ciphertext.size(), aad.data(),
+                                    aad.size(), canceled_open, &result) == CS_CANCELLED);
+    CHECK(result.data == nullptr && result.size == 0);
+    cs_operation_close(canceled_open);
     CHECK(cs_unprotect(second, ciphertext.data(), ciphertext.size(), aad.data(), aad.size(), &result) == CS_WRONG_KEY);
     CHECK(cs_unprotect(first, ciphertext.data(), ciphertext.size(), nullptr, 0, &result) == CS_INVALID_CIPHERTEXT);
     for (size_t size = 0; size < ciphertext.size(); ++size) {

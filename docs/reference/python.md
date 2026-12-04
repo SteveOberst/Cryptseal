@@ -100,6 +100,14 @@ Keys and references don't retain that input. System providers reject supplied
 PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions.create(reason="", timeout_ms=0, parent_window=0)` creates
+single-use options for a built-in provider. Pass `options=options` with
+`SecureKey.create`, `protect`, `unprotect`, `SigningKey.create`, or `sign`.
+Call `options.cancel()` from another thread to request cancellation. Keep the
+key open until the call returns. See [Manage native prompts](../guides/native-prompts.md).
+
 ## Sign and verify data
 
 `SigningKey` adds these methods:
