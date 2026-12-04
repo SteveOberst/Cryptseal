@@ -20,10 +20,11 @@ protocol ProtectedSigningKey {
 enum EnclaveKeyPolicy {
     static let flags: SecAccessControlCreateFlags = [.privateKeyUsage, .biometryCurrentSet]
 
-    static func accessControl() throws -> SecAccessControl {
+    static func accessControl(silent: Bool = false) throws -> SecAccessControl {
         var error: Unmanaged<CFError>?
         guard let access = SecAccessControlCreateWithFlags(
-            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, &error) else {
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            silent ? [.privateKeyUsage] : flags, &error) else {
             if let error { throw error.takeRetainedValue() as Error }
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecParam))
         }

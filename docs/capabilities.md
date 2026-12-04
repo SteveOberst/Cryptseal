@@ -154,7 +154,7 @@ Backend identifiers have these meanings:
 | 5 | `WINDOWS_HELLO_TPM` | Windows storage combines Hello verification with an additional TPM decryption key. |
 | 6 | `WINDOWS_TPM` | Windows storage uses a TPM 2.0 key with no user verification. |
 | 7 | `LINUX_TPM` | Identifier reserved for TPM 2.0 storage on Linux. |
-| 8 | `SECURE_ENCLAVE_SILENT` | Identifier reserved for Secure Enclave storage without user verification. |
+| 8 | `SECURE_ENCLAVE_SILENT` | macOS preview uses Secure Enclave key agreement without user verification. |
 
 ### Silent storage
 
@@ -170,6 +170,11 @@ evaluates the saved key rather than enrolling a replacement. A provider that nee
 interaction returns an error. On a system without a silent storage implementation,
 the policy probe returns an unsupported or unavailable report. Probes never
 enroll a key.
+
+On macOS, the preview silent path uses a Secure Enclave key with private key
+usage enabled and no biometric requirement. The stored reference contains
+the wrapped key representation. The Secure Enclave must be available to
+the host process and the device must be unlocked.
 
 `ENCRYPTION_WITHOUT_AUTHENTICATION` describes protection only.
 `SILENT_OPERATIONS` also covers decryption and key setup. A synchronous silent

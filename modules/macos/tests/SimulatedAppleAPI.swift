@@ -109,7 +109,7 @@ private enum Simulation {
               let key = try? JSONDecoder().decode(StoredKey.self, from: bytes),
               key.marker == marker, key.kind == kind,
               key.device == setting("DEVICE", "device-a"),
-              key.biometry == setting("BIOMETRY_SET", "set-a") else {
+              (kind == "agreement-silent" || key.biometry == setting("BIOMETRY_SET", "set-a")) else {
             throw error(errSecItemNotFound)
         }
         return key.secret
@@ -157,26 +157,36 @@ enum SimulatedSecureEnclaveAPI {
                 let dataRepresentation: Data
                 private let key: CryptoKit.P256.KeyAgreement.PrivateKey
                 private let context: LAContext
+                private let kind: String
                 var publicKey: CryptoKit.P256.KeyAgreement.PublicKey { key.publicKey }
 
                 init(compactRepresentable: Bool, accessControl: SecAccessControl,
                      authenticationContext: LAContext?) throws {
                     context = authenticationContext ?? LAContext()
+                    kind = context.interactionNotAllowed ? "agreement-silent" : "agreement"
                     key = CryptoKit.P256.KeyAgreement.PrivateKey(compactRepresentable: compactRepresentable)
                     dataRepresentation = try Simulation.create(
-                        key.rawRepresentation, kind: "agreement", context: context)
+                        key.rawRepresentation, kind: kind, context: context)
                 }
                 init(dataRepresentation: Data, authenticationContext: LAContext?) throws {
                     context = authenticationContext ?? LAContext()
                     try Simulation.record("api-load-agreement", context: context)
-                    key = try CryptoKit.P256.KeyAgreement.PrivateKey(
-                        rawRepresentation: Simulation.load(dataRepresentation, kind: "agreement"))
+                    if let silentKey = try? Simulation.load(dataRepresentation, kind: "agreement-silent") {
+                        kind = "agreement-silent"
+                        key = try CryptoKit.P256.KeyAgreement.PrivateKey(rawRepresentation: silentKey)
+                    } else {
+                        kind = "agreement"
+                        key = try CryptoKit.P256.KeyAgreement.PrivateKey(
+                            rawRepresentation: Simulation.load(dataRepresentation, kind: kind))
+                    }
                     self.dataRepresentation = dataRepresentation
                 }
                 func sharedSecretFromKeyAgreement(with peer: CryptoKit.P256.KeyAgreement.PublicKey) throws
                     -> SharedSecret {
-                    _ = try Simulation.load(dataRepresentation, kind: "agreement")
-                    try Simulation.authorize("agreement", context: context)
+                    _ = try Simulation.load(dataRepresentation, kind: kind)
+                    if kind == "agreement" {
+                        try Simulation.authorize("agreement", context: context)
+                    }
                     try Simulation.record("private-agreement", context: context)
                     return try key.sharedSecretFromKeyAgreement(with: peer)
                 }

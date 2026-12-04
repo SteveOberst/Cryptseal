@@ -63,7 +63,25 @@ def worker(action, work, expected):
     if action == 'unavailable':
         for report in (SecureKey.probe().capabilities, SigningKey.probe().capabilities):
             check(report.availability == Availability.UNAVAILABLE, 'Expected unavailable probe')
-            check(report.reason == Status.UNAVAILABLE, 'Expected native unavailable status')
+            check(report.reason == expected, 'Expected typed native unavailable status')
+        return
+    if action == 'silent-init':
+        policy = KeyPolicy((required & ~Capability.USER_VERIFICATION_REQUIRED)
+                           | Capability.SILENT_OPERATIONS)
+        with SecureKey.create(policy=policy) as key:
+            check(key.capabilities().satisfies(policy), 'Silent key cannot satisfy policy')
+            (work / 'silent.ref').write_bytes(key.reference())
+            (work / 'silent.cse').write_bytes(key.protect(PAYLOAD, aad=AAD))
+        return
+    if action == 'silent-open':
+        policy = KeyPolicy(Capability.SILENT_OPERATIONS | Capability.DEVICE_BOUND)
+        with SecureKey.open((work / 'silent.ref').read_bytes(), policy=policy) as key:
+            check(key.unprotect((work / 'silent.cse').read_bytes(), aad=AAD) == PAYLOAD,
+                  'Reopened silent payload differs')
+        expect(lambda: SecureKey.open((work / 'storage.ref').read_bytes(), policy=policy),
+               Status.SECURITY_POLICY)
+        expect(lambda: SecureKey.delete_reference((work / 'silent.ref').read_bytes()),
+               Status.UNSUPPORTED)
         return
     if action == 'create-error':
         expect(lambda: SecureKey.create(policy=KeyPolicy(required)), expected)
@@ -237,10 +255,15 @@ def main():
         print(f'PASS {action} {settings}', flush=True)
 
     run('probe', no_auth=True)
-    for availability in ['no-enclave', 'not-enrolled', 'lockout', 'no-touch-id']:
-        run('unavailable', AVAILABILITY=availability, no_auth=True)
+    for availability, status in [('no-enclave', 'SECURE_ENCLAVE_MISSING'),
+                                 ('not-enrolled', 'BIOMETRY_NOT_ENROLLED'),
+                                 ('lockout', 'AUTHENTICATOR_LOCKED'),
+                                 ('no-touch-id', 'UNAVAILABLE')]:
+        run('unavailable', status, AVAILABILITY=availability, no_auth=True)
     run('init', no_private=True, no_auth=True)
     check(len(list(state.glob('*.simkey'))) == 2, 'Expected two persistent software keys')
+    run('silent-init', AVAILABILITY='not-enrolled', no_auth=True)
+    run('silent-open', AVAILABILITY='not-enrolled', BIOMETRY_SET='set-b', no_auth=True)
     run('decrypt')
     run('sign')
     run('verify', no_private=True, no_auth=True)
@@ -249,8 +272,8 @@ def main():
     run('malformed', no_private=True)
     run('invalidate-open', no_private=True)
     for mode, status in [('cancel', 'CANCELLED'), ('system-cancel', 'CANCELLED'),
-                         ('deny', 'AUTH_FAILED'), ('lockout', 'UNAVAILABLE'),
-                         ('unavailable', 'UNAVAILABLE'), ('not-enrolled', 'UNAVAILABLE'),
+                         ('deny', 'AUTH_FAILED'), ('lockout', 'AUTHENTICATOR_LOCKED'),
+                         ('unavailable', 'UNAVAILABLE'), ('not-enrolled', 'BIOMETRY_NOT_ENROLLED'),
                          ('unknown', 'KEY_INACCESSIBLE')]:
         run('decrypt', status, AUTH=mode, no_private=True)
         run('sign', status, AUTH=mode, no_private=True)
