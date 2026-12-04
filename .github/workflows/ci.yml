@@ -49,7 +49,7 @@ jobs:
           platforms = [
               dict(runner='windows-2022', native='windows-x86_64', generator='Visual Studio 17 2022'),
               dict(runner='macos-15', native='macos-aarch64', generator='Ninja'),
-              dict(runner='ubuntu-24.04', native='linux-x86_64', generator='Ninja'),
+              dict(runner='ubuntu-22.04', native='linux-x86_64', generator='Ninja'),
           ]
           selected = os.environ['PLATFORM']
           matrix = [p for p in platforms if selected in ('all', p['native'])]
@@ -82,9 +82,29 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
+      - name: Confirm the glibc 2.35 build baseline
+        if: runner.os == 'Linux'
+        run: |
+          actual_glibc=$(ldd --version | sed -n '1s/.* //p')
+          test "$actual_glibc" = 2.35
       - name: Install Linux native dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libfido2-dev libssl-dev pkg-config ninja-build patchelf clang
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential libcbor-dev libssl-dev libtss2-dev libudev-dev pkg-config ninja-build patchelf clang zlib1g-dev
+          curl --fail --location --retry 3 https://developers.yubico.com/libfido2/Releases/libfido2-1.17.0.tar.gz -o /tmp/libfido2-1.17.0.tar.gz
+          read -r expected _ < tools/libfido2-linux.sha256
+          printf '%s  %s\n' "$expected" /tmp/libfido2-1.17.0.tar.gz | sha256sum --check -
+          mkdir -p /tmp/libfido2-src
+          tar -xzf /tmp/libfido2-1.17.0.tar.gz -C /tmp/libfido2-src --strip-components=1
+          cmake -S /tmp/libfido2-src -B /tmp/libfido2-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/cryptseal-deps -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_MANPAGES=OFF -DBUILD_TOOLS=OFF -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF
+          cmake --build /tmp/libfido2-build --parallel
+          sudo cmake --install /tmp/libfido2-build
+          export PKG_CONFIG_PATH=/opt/cryptseal-deps/lib/pkgconfig:/opt/cryptseal-deps/lib64/pkgconfig
+          export LD_LIBRARY_PATH=/opt/cryptseal-deps/lib:/opt/cryptseal-deps/lib64
+          test "$(pkg-config --modversion libfido2)" = 1.17.0
+          echo "PKG_CONFIG_PATH=$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
       - name: Select the Windows build toolchain for API generation
         if: runner.os == 'Windows'
         shell: pwsh
@@ -200,6 +220,24 @@ jobs:
           args+=(--fixture build/jvm-fixture)
           python tests/run_binding_checks.py "${args[@]}"
           python tests/run_binding_checks.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
+      - name: Audit Linux SDK, JNI, wheel and their resolved ELF dependencies
+        if: runner.os == 'Linux'
+        run: |
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          wheel, = Path('dist').glob('*.whl')
+          if not wheel.name.endswith('-linux_x86_64.whl'):
+              raise SystemExit(f'Unexpected Linux wheel tag: {wheel.name}')
+          with zipfile.ZipFile(wheel) as archive:
+              archive.extractall('build/wheel-audit')
+          for jar in Path('jvm/build/libs').glob('cryptseal-*.jar'):
+              with zipfile.ZipFile(jar) as archive:
+                  archive.extractall(Path('build/jar-audit') / jar.stem)
+          PY
+          python tools/check_linux_elf.py --max-glibc 2.35 --include-system-dependencies \
+            build/installed/lib build/jvm-natives/META-INF/cryptseal/linux-x86_64 \
+            build/installed-python/cryptseal build/wheel-audit build/jar-audit
       - name: Compile and run the documentation examples
         run: |
           version=$(tr -d '\r\n' < version.txt)

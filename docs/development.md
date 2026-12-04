@@ -20,6 +20,9 @@ diagnostics for these sources. Reload CMake after changing the toolchain.
 
 Prepare the platform dependencies for the mechanism you build:
 
+See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
+older-baseline compatibility build and ELF audit used by CI.
+
 | Platform | Toolchain and dependencies |
 | --- | --- |
 | Windows x64 | An x64 Visual Studio developer shell with MSVC or compatible clang-cl, Windows SDK, and C++/WinRT headers. Development builds use SDK 10.0.26100. MinGW is rejected. External FIDO2 additionally needs the official Windows libfido2 SDK. |
