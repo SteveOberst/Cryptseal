@@ -25,6 +25,11 @@ alone aren't interchangeable guarantees.
 
 ## Native verification policy
 
+Storage with `SILENT_OPERATIONS` protects copied files through hardware and
+device binding. A process with access to the same user's platform key can
+request decryption without a human approval step. Choose the verified mode if
+the application needs the platform to authorize use of the original credential.
+
 For each protected decrypt or sign request, Cryptseal invokes the configured
 native key operation. The provider determines what verification satisfies
 that operation. Cryptseal doesn't add an authentication session or retain a

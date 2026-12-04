@@ -7,10 +7,12 @@ namespace cryptseal::tpm {
 struct Reference {
     std::string name;
     Bytes public_key;
+    bool silent_only = false;
 };
 // Preflight only: no key is created and no authentication UI is allowed.
 void probe();
 Reference create(View identifier);
+Reference create_silent(View identifier);
 void validate_reference(const Reference &reference);
 bool exists(const Reference &reference);
 void check(const Reference &reference);

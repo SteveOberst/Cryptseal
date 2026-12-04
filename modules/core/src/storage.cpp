@@ -62,14 +62,17 @@ StorageKey StorageKey::open(const View bytes, const uint32_t required) {
         std::equal(key_magic.begin(), key_magic.end(), bytes.begin()) &&
         bytes[4] == CS_BACKEND_FIDO2)
         throw Error{CS_DEVICE_REQUIRED};
-    if (platform.backend == CS_BACKEND_NONE)
-        throw Error{CS_UNSUPPORTED};
     require(bytes.size() > key_prefix &&
                 std::equal(key_magic.begin(), key_magic.end(), bytes.begin()),
             CS_INVALID_REFERENCE);
     StorageKey key;
     key.selected = &storage_platform_for(bytes[4]);
     const auto& selected = *key.selected;
+    // Reject an interactive reference before touching its provider.
+    if ((required & CS_SILENT_OPERATIONS) != 0)
+        require((selected.backend == CS_BACKEND_WINDOWS_TPM ||
+                 selected.backend == CS_BACKEND_LINUX_TPM ||
+                 selected.backend == CS_BACKEND_SECURE_ENCLAVE_SILENT), CS_SECURITY_POLICY);
     key.session = selected.session != nullptr ? selected.session() : nullptr;
     auto capabilities = available(selected, required);
     selected.open(bytes.subspan(key_prefix), capabilities);

@@ -168,5 +168,5 @@ target is a loading error.
 
 ## ABI compatibility
 
-Both transports require ABI 4 and reject mismatched libraries during
+Both transports require ABI 5 and reject mismatched libraries during
 initialization. Stored-data and reference formats are versioned independently.

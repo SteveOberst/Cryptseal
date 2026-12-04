@@ -60,6 +60,22 @@ const char *cs_status_message(const cs_status status) {
         return "Signature verification failed";
     case CS_PIN_BLOCKED:
         return "Authenticator PIN is blocked";
+    case CS_TPM_MISSING:
+        return "TPM 2.0 not available";
+    case CS_TPM_PROVIDER_UNAVAILABLE:
+        return "TPM provider unavailable";
+    case CS_HELLO_NOT_CONFIGURED:
+        return "Windows Hello is not available for the current user";
+    case CS_SECURE_ENCLAVE_MISSING:
+        return "Secure Enclave not available";
+    case CS_BIOMETRY_NOT_ENROLLED:
+        return "Biometric verification is not enrolled";
+    case CS_ENTITLEMENT_MISSING:
+        return "The host process lacks a required entitlement";
+    case CS_AUTHENTICATOR_LOCKED:
+        return "The platform temporarily locked the authenticator";
+    case CS_INTERACTION_REQUIRED:
+        return "The operation requires user interaction";
     default:
         return "Unknown Cryptseal status";
     }

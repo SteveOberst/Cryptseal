@@ -152,6 +152,28 @@ Backend identifiers have these meanings:
 | 3 | `FIDO2` | An explicitly selected external libfido2 authenticator. |
 | 4 | `WINDOWS_HELLO` | Windows Hello Key Credential Manager; used by encryption and signing. |
 | 5 | `WINDOWS_HELLO_TPM` | Windows storage combines Hello verification with an additional TPM decryption key. |
+| 6 | `WINDOWS_TPM` | Windows storage uses a TPM 2.0 key with no user verification. |
+| 7 | `LINUX_TPM` | Identifier reserved for TPM 2.0 storage on Linux. |
+| 8 | `SECURE_ENCLAVE_SILENT` | Identifier reserved for Secure Enclave storage without user verification. |
+
+### Silent storage
+
+Require `SILENT_OPERATIONS` to select storage that can create, open, protect,
+and unprotect without presenting authentication UI. Add `HARDWARE_BACKED`,
+`DEVICE_BOUND`, and `NON_EXPORTABLE_KEY` to require those properties explicitly.
+The library rejects policies that combine silent operations with user
+verification or a specific verification method.
+
+On Windows, the silent policy selects the Platform Crypto Provider. Enrollment
+creates a per-user TPM 2.0 key and verifies its use before returning it. Opening
+evaluates the saved key rather than enrolling a replacement. A provider that needs
+interaction returns an error. On a system without a silent storage implementation,
+the policy probe returns an unsupported or unavailable report. Probes never
+enroll a key.
+
+`ENCRYPTION_WITHOUT_AUTHENTICATION` describes protection only.
+`SILENT_OPERATIONS` also covers decryption and key setup. A synchronous silent
+call can take time. In a desktop app, run it off the UI or render thread.
 
 ### Windows Hello
 
@@ -252,6 +274,7 @@ the `CS_` prefix; each mask is `1u << bit`:
 | 10 | `TPM_CREDENTIAL_REPORTED` | A TPM-credential indication from a native API; retained for legacy diagnostics. |
 | 11 | `USER_VERIFICATION_REQUESTED` | The backend explicitly requests verification. |
 | 12 | `TPM_2_PRESENT` | TPM 2 is present; this does not attest a key. |
+| 13 | `SILENT_OPERATIONS` | Storage setup, open, encryption, and decryption require no UI or user verification. |
 
 Requiring a property that is only reported or unknown fails the policy check,
 subject to the Windows key-specific assessment described earlier. For example,

@@ -66,6 +66,9 @@ int main() {
     cs_buffer_free(nullptr);
     cs_key_close(nullptr);
     CHECK(cs_abi_version() == CS_ABI_VERSION);
+    cs_capabilities incompatible{};
+    CHECK(cs_probe_for_policy(CS_SILENT_OPERATIONS | CS_USER_VERIFICATION_REQUIRED,
+                              &incompatible) == CS_INVALID_ARGUMENT);
     CHECK(cs_status_message(CS_UNAVAILABLE) != nullptr);
     CHECK(cs_last_native_detail() == 0x80090016u);
     cs_capabilities invalid_report{};

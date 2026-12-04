@@ -21,7 +21,7 @@ using NativeCapabilities = cs_capabilities;
 constexpr size_t key_size = 32;
 constexpr size_t nonce_size = 12;
 constexpr size_t tag_size = 16;
-constexpr uint32_t all_capabilities = (1u << 13) - 1;
+constexpr uint32_t all_capabilities = (CS_SILENT_OPERATIONS << 1) - 1;
 
 struct Error final : std::exception {
     cs_status status;

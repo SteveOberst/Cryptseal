@@ -8,7 +8,7 @@ target_link_libraries(cryptseal_windows_crypto PRIVATE cryptseal_backend_contrac
 target_link_libraries(cryptseal_windows_crypto PRIVATE bcrypt crypt32)
 add_library(cryptseal_crypto ALIAS cryptseal_windows_crypto)
 
-add_library(cryptseal_windows_platform OBJECT src/storage.cpp src/storage_tpm.cpp src/tpm_key.cpp
+add_library(cryptseal_windows_platform OBJECT src/storage.cpp src/storage_tpm.cpp src/storage_silent.cpp src/tpm_key.cpp
     src/message_signing.cpp src/hello_signing.cpp src/hello_signing.h)
 cryptseal_native_target(cryptseal_windows_platform)
 target_link_libraries(cryptseal_windows_platform PRIVATE cryptseal_backend_contract)

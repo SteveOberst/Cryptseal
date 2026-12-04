@@ -34,6 +34,14 @@ C constants use `CS_` plus each name in this table. Python `Status` and JVM
 | 22 | `PIN_INVALID` | The authenticator rejected the supplied PIN. Ask for correction; do not retry guesses automatically. |
 | 23 | `PIN_BLOCKED` | The authenticator reports a blocked PIN. Use its recovery process. |
 | 24 | `INVALID_SIGNATURE` | The signature does not match the message and public key. Reject the signed data. |
+| 25 | `TPM_MISSING` | The operation needs a TPM 2.0 device. Check device availability. |
+| 26 | `TPM_PROVIDER_UNAVAILABLE` | The native TPM provider could not be opened or queried. Keep the saved record and inspect the system error. |
+| 27 | `HELLO_NOT_CONFIGURED` | Windows reports that Hello credentials are unavailable for this user. Check the Windows Hello setup and policy. |
+| 28 | `SECURE_ENCLAVE_MISSING` | The Secure Enclave is unavailable to the process. |
+| 29 | `BIOMETRY_NOT_ENROLLED` | The provider requires biometric enrollment. |
+| 30 | `ENTITLEMENT_MISSING` | The host process lacks a required entitlement. |
+| 31 | `AUTHENTICATOR_LOCKED` | The provider reports a locked authenticator. Keep the saved record and follow the platform recovery flow. |
+| 32 | `INTERACTION_REQUIRED` | The provider requires UI for an operation that disallows it. Preserve the saved record. |
 
 The OS can conflate cancellation, denial, timeouts, and credential availability.
 Treat the status as the library's mapping of that result, not a reconstruction

@@ -158,5 +158,5 @@ Application-owned standard containers aren't automatically wiped.
 
 ## ABI compatibility
 
-The wrapper requires ABI 4 and throws `std::runtime_error` for a mismatched
+The wrapper requires ABI 5 and throws `std::runtime_error` for a mismatched
 library. Stored-data and reference formats are versioned independently.

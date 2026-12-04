@@ -141,7 +141,7 @@ void check(const KeyCredentialStatus status) {
         case KeyCredentialStatus::NotFound: code = CS_KEY_NOT_FOUND; break;
         case KeyCredentialStatus::UserCanceled: code = CS_CANCELLED; break;
         case KeyCredentialStatus::UserPrefersPassword: code = CS_AUTH_FAILED; break;
-        case KeyCredentialStatus::SecurityDeviceLocked: code = CS_KEY_INACCESSIBLE; break;
+        case KeyCredentialStatus::SecurityDeviceLocked: code = CS_AUTHENTICATOR_LOCKED; break;
         case KeyCredentialStatus::CredentialAlreadyExists: code = CS_SECURITY_POLICY; break;
         default: break;
     }
@@ -343,11 +343,25 @@ NativeCapabilities probe() {
     if (Tbsi_GetDeviceInfo(sizeof(info), &info) == TBS_SUCCESS && info.tpmVersion == TPM_VERSION_20)
         report.reported |= CS_TPM_2_PRESENT;
     try {
-        if (runtime([] { return KeyCredentialManager::IsSupportedAsync().get(); })) {
+        // Availability calls don't queue behind a pending credential prompt.
+        // Keep this apartment scoped to the query without clearing shared
+        // C++/WinRT caches while the interactive worker may still use them.
+        auto query = std::async(std::launch::async, [] {
+            winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            struct Uninitialize { ~Uninitialize() { winrt::uninit_apartment(); } } uninitialize;
+            using Manager = winrt::Windows::Security::Credentials::IKeyCredentialManagerStatics;
+            auto manager = winrt::get_activation_factory<KeyCredentialManager, Manager>();
+            return manager.IsSupportedAsync().get();
+        });
+        if (query.get()) {
             report.availability = CS_AVAILABILITY_CANDIDATE;
             report.reason = CS_OK;
+        } else {
+            report.reason = CS_HELLO_NOT_CONFIGURED;
         }
-    } catch (const Error& error) { report.native_detail = error.native_detail; }
+    } catch (const winrt::hresult_error& error) {
+        report.native_detail = static_cast<uint32_t>(error.code().value);
+    }
     return report;
 }
 

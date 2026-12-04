@@ -63,7 +63,7 @@ The header defines these ABI and size constants:
 
 | Constant | Value | Applies to |
 | --- | --- | --- |
-| `CS_ABI_VERSION` | 4 | The public ABI version. |
+| `CS_ABI_VERSION` | 5 | The public ABI version. |
 | `CS_MAX_PAYLOAD` | 67,108,864 bytes (64 MiB) | Plaintext per protect/unprotect operation or message per sign/verify operation. Ciphertext includes additional envelope bytes. |
 | `CS_MAX_AAD` | 1,048,576 bytes (1 MiB) | Associated data per operation. |
 | `CS_MAX_REFERENCE` | 8192 bytes | Serialized key reference. |

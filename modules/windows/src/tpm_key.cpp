@@ -14,6 +14,7 @@
 namespace cryptseal::tpm {
 namespace {
 constexpr std::string_view prefix = "Cryptseal-TPM-Storage-";
+constexpr std::string_view silent_prefix = "Cryptseal-TPM-Silent-";
 constexpr size_t rsa_size = 256;
 struct Handle {
     NCRYPT_HANDLE value{};
@@ -30,13 +31,17 @@ void checked(const SECURITY_STATUS code) {
     cs_status status = CS_PLATFORM_ERROR;
     if (code == NTE_BAD_KEYSET)
         status = CS_KEY_NOT_FOUND;
-    else if (code == NTE_PERM || code == NTE_SILENT_CONTEXT || code == NTE_DEVICE_NOT_READY)
+    else if (code == NTE_SILENT_CONTEXT)
+        status = CS_INTERACTION_REQUIRED;
+    else if (code == NTE_PERM || code == NTE_DEVICE_NOT_READY)
         status = CS_KEY_INACCESSIBLE;
     throw Error{status, static_cast<uint32_t>(code)};
 }
 std::wstring wide(const std::string &value) { return {value.begin(), value.end()}; }
 void provider(Handle &handle) {
-    checked(NCryptOpenStorageProvider(&handle.value, MS_PLATFORM_CRYPTO_PROVIDER, 0));
+    const auto status = NCryptOpenStorageProvider(&handle.value, MS_PLATFORM_CRYPTO_PROVIDER, 0);
+    if (status != ERROR_SUCCESS)
+        throw Error{CS_TPM_PROVIDER_UNAVAILABLE, static_cast<uint32_t>(status)};
 }
 DWORD property(const Handle &key, const LPCWSTR name) {
     DWORD value{}, size{};
@@ -46,7 +51,7 @@ DWORD property(const Handle &key, const LPCWSTR name) {
     return value;
 }
 void set(const Handle &key, const LPCWSTR name, DWORD value) {
-    checked(NCryptSetProperty(key.value, name, reinterpret_cast<PBYTE>(&value), sizeof(value), 0));
+    checked(NCryptSetProperty(key.value, name, reinterpret_cast<PBYTE>(&value), sizeof(value), NCRYPT_SILENT_FLAG));
 }
 Bytes spki(const Handle &key) {
     DWORD size{};
@@ -123,16 +128,19 @@ void encrypt(const Handle &key, const View secret, const Output ciphertext) {
 void probe() {
     TPM_DEVICE_INFO info{};
     const auto code = Tbsi_GetDeviceInfo(sizeof(info), &info);
-    if (code != TBS_SUCCESS || info.tpmVersion != TPM_VERSION_20)
-        throw Error{CS_UNAVAILABLE, code};
+    if (code == TBS_E_TPM_NOT_FOUND || (code == TBS_SUCCESS && info.tpmVersion != TPM_VERSION_20))
+        throw Error{CS_TPM_MISSING, code};
+    if (code != TBS_SUCCESS)
+        throw Error{CS_TPM_PROVIDER_UNAVAILABLE, code};
     Handle storage;
     provider(storage);
 }
 
 void validate_reference(const Reference &reference) {
-    require(reference.name.size() == prefix.size() + 32 && reference.name.starts_with(prefix),
+    const auto expected = reference.silent_only ? silent_prefix : prefix;
+    require(reference.name.size() == expected.size() + 32 && reference.name.starts_with(expected),
             CS_INVALID_REFERENCE);
-    for (const auto character : std::string_view(reference.name).substr(prefix.size()))
+    for (const auto character : std::string_view(reference.name).substr(expected.size()))
         require((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'),
                 CS_INVALID_REFERENCE);
     // Canonical SPKI for RSA-2048/e=65537. This rejects trailing/noncanonical DER.
@@ -149,10 +157,10 @@ void validate_reference(const Reference &reference) {
             CS_INVALID_REFERENCE);
 }
 
-Reference create(const View identifier) {
+static Reference create_key(const View identifier, const bool silent_only) {
     require(identifier.size() == 16, CS_INVALID_ARGUMENT);
     probe();
-    Reference reference{std::string(prefix), {}};
+    Reference reference{std::string(silent_only ? silent_prefix : prefix), {}, silent_only};
     constexpr char digits[] = "0123456789abcdef";
     for (const Byte value : identifier) {
         reference.name += digits[value >> 4];
@@ -180,7 +188,7 @@ Reference create(const View identifier) {
     } catch (...) {
         const auto failure = std::current_exception();
         if (key.value != 0) {
-            const auto cleanup = NCryptDeleteKey(key.value, 0);
+            const auto cleanup = NCryptDeleteKey(key.value, NCRYPT_SILENT_FLAG);
             if (cleanup != ERROR_SUCCESS)
                 throw Error{CS_PLATFORM_ERROR, static_cast<uint32_t>(cleanup)};
             key.value = 0;
@@ -194,6 +202,8 @@ Reference create(const View identifier) {
         std::rethrow_exception(failure);
     }
 }
+Reference create(const View identifier) { return create_key(identifier, false); }
+Reference create_silent(const View identifier) { return create_key(identifier, true); }
 
 bool exists(const Reference &reference) {
     Handle storage, key;
@@ -223,7 +233,7 @@ void remove(const Reference &reference) {
     Handle storage, key;
     if (!open(reference, storage, key))
         return;
-    checked(NCryptDeleteKey(key.value, 0));
+    checked(NCryptDeleteKey(key.value, NCRYPT_SILENT_FLAG));
     key.value = 0;
 }
 } // namespace cryptseal::tpm

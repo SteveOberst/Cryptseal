@@ -2,6 +2,7 @@
 #include "storage_tpm.h"
 
 namespace cryptseal {
+extern const Platform windows_tpm_silent;
 namespace {
 void protect(const View reference, const Output capsule, const Output key) {
     random(capsule);
@@ -25,10 +26,12 @@ const Platform platform{
 };
 
 const Platform& storage_platform(const uint32_t required) {
+    if ((required & CS_SILENT_OPERATIONS) != 0) return windows_tpm_silent;
     return (required & (CS_HARDWARE_BACKED | CS_DEVICE_BOUND)) != 0 ? windows_hello_tpm : platform;
 }
 
 const Platform& storage_platform_for(const uint32_t backend) {
+    if (backend == CS_BACKEND_WINDOWS_TPM) return windows_tpm_silent;
     if (backend == CS_BACKEND_WINDOWS_HELLO_TPM) return windows_hello_tpm;
     require(backend == platform.backend, CS_WRONG_KEY);
     return platform;
