@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +55,12 @@ def main():
     env = dict(os.environ, PYTHONPATH=str(args.python_package.resolve()), PYTHONDONTWRITEBYTECODE="1",
                CRYPTSEAL_TEST_FIXTURE="0")
     run(java, *java_options, "-cp", classpath, "tests/jvm/Smoke.java")
+    stripped = args.work.resolve() / "cryptseal-no-natives.jar"
+    with zipfile.ZipFile(jar) as source, zipfile.ZipFile(stripped, "w") as target:
+        for entry in source.infolist():
+            if not entry.filename.startswith("META-INF/cryptseal/"):
+                target.writestr(entry, source.read(entry.filename))
+    run(java, "-cp", str(stripped), "tests/jvm/LoadStatus.java")
     if args.jna_classpath:
         run(java, "-Dcryptseal.test.binding=jna", "-cp", classpath, "tests/jvm/Smoke.java")
         # Force JNI with both modules present, using the JNI-enabled JAR.

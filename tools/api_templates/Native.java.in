@@ -3,18 +3,32 @@ package io.github.steveoberst.cryptseal;
 import io.github.steveoberst.cryptseal.internal.NativeLibrary;
 
 final class Native {
-    private static final boolean LOADED = load();
+    private static final io.github.steveoberst.cryptseal.LoadStatus LOAD_STATUS = load();
 
     private Native() {}
 
-    static boolean loaded() { return LOADED; }
+    static boolean loaded() { return LOAD_STATUS.loaded(); }
+    static io.github.steveoberst.cryptseal.LoadStatus loadStatus() { return LOAD_STATUS; }
 
-    private static boolean load() {
-        var library = NativeLibrary.extract();
-        if (library == null) return false;
-        System.load(library.toString());
-        if (abiVersion() != io.github.steveoberst.cryptseal.internal.NativeValues.CS_ABI_VERSION) throw new UnsatisfiedLinkError("Cryptseal ABI version mismatch");
-        return true;
+    private static io.github.steveoberst.cryptseal.LoadStatus load() {
+        String platform = "unknown";
+        try {
+            platform = NativeLibrary.platform();
+            if (platform == null)
+                return new io.github.steveoberst.cryptseal.LoadStatus.UnsupportedPlatform(
+                        System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+            var library = NativeLibrary.extract();
+            if (library == null)
+                return new io.github.steveoberst.cryptseal.LoadStatus.UnsupportedPlatform(
+                        System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+            System.load(library.toString());
+            if (abiVersion() != io.github.steveoberst.cryptseal.internal.NativeValues.CS_ABI_VERSION)
+                throw new UnsatisfiedLinkError("Cryptseal ABI version mismatch");
+            return new io.github.steveoberst.cryptseal.LoadStatus.Loaded(platform);
+        } catch (LinkageError | RuntimeException failure) {
+            return new io.github.steveoberst.cryptseal.LoadStatus.LoadError(
+                    platform, failure.getMessage(), failure);
+        }
     }
     private static native int abiVersion();
 @DECLARATIONS@

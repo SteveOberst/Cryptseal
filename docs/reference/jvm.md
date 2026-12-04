@@ -150,6 +150,20 @@ or `UNKNOWN`; `code()` retains the numeric code; `nativeDetail()` retains the
 OS diagnostic. Format the Java `int` as unsigned when displaying native
 hexadecimal codes. See [Handle errors](../errors.md) and [limits](c.md#limits).
 
+`Cryptseal.load()` attempts native loading and returns `false` when the platform
+is unsupported or extraction, linking, or ABI validation fails. It does not
+throw for these expected failures. `Cryptseal.loadStatus()` returns the cached
+`LoadStatus.Loaded`, `LoadStatus.UnsupportedPlatform`, or `LoadStatus.LoadError`
+result for the class loader. A load error includes its platform, message, and
+cause. Operations still throw `CryptsealException` when the native library is
+unavailable. `Cryptseal.binding()` reports the selected transport even after a
+load failure.
+
+Set `cryptseal.native.platform` to override the resource platform identifier,
+`cryptseal.native.version` to override the extraction version directory, and
+`java.io.tmpdir` to choose the extraction root. Each load uses a unique instance
+directory below `cryptseal/<version>/<platform>`.
+
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid
 authenticator PINs throw `IllegalArgumentException`. Operations and closure on
