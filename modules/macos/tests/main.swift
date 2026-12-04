@@ -215,10 +215,15 @@ private func authenticationChecks() {
                               fallback: .platformError) == .authFailed,
               "native authentication denial maps to AUTH_FAILED")
     }
-    for code in [LAError.Code.biometryNotAvailable, .biometryNotEnrolled, .biometryLockout] {
+    let unavailable: [(LAError.Code, Status)] = [
+        (.biometryNotAvailable, .unavailable),
+        (.biometryNotEnrolled, .biometryNotEnrolled),
+        (.biometryLockout, .authenticatorLocked)
+    ]
+    for (code, status) in unavailable {
         check(operationStatus(NSError(domain: LAError.errorDomain, code: code.rawValue),
-                              fallback: .platformError) == .unavailable,
-              "native biometric unavailability is distinct from cancellation")
+                              fallback: .platformError) == status,
+              "native biometric failures retain their distinct meanings")
     }
     for code in [errSecUserCanceled] {
         check(operationStatus(NSError(domain: NSOSStatusErrorDomain, code: Int(code)),

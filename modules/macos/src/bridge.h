@@ -7,6 +7,10 @@ uint32_t cs_mac_open(const uint8_t* reference, size_t size);
 uint32_t cs_mac_wrap(const uint8_t* reference, size_t size, uint8_t* capsule, uint8_t* key);
 uint32_t cs_mac_unwrap(const uint8_t* reference, size_t size, const uint8_t* capsule, uint8_t* key);
 uint32_t cs_mac_check_gate(const uint8_t* reference, size_t size);
+uint32_t cs_mac_has_enclave(void);
+uint32_t cs_mac_create_silent(uint8_t* reference, size_t capacity, size_t* written);
+uint32_t cs_mac_open_silent(const uint8_t* reference, size_t size);
+uint32_t cs_mac_unwrap_silent(const uint8_t* reference, size_t size, const uint8_t* capsule, uint8_t* key);
 uint32_t cs_mac_random(uint8_t* output, size_t size);
 void cs_mac_sha256(const uint8_t* input, size_t size, uint8_t* output);
 uint32_t cs_mac_aead(uint8_t encrypt, const uint8_t* key, const uint8_t* nonce,
