@@ -618,6 +618,11 @@ they require `deploy=true` and a published `release_tag`. The workflow
 checks that the source commit and `version.txt` match that release before
 uploading the Pages artifact.
 
+Google Search Console verification files in `docs/public/google*.html` are
+copied from `main` into deployments of the released site. The workflow validates
+each filename and its matching verification text, then copies the bytes unchanged.
+This keeps ownership verification available independently of the SDK release.
+
 The workflow sets `CRYPTSEAL_DOCS_BASE` to the repository path, `/Cryptseal/`,
 so links, search, the logo, and the favicon work under the GitHub Pages project
 URL. Local builds default to `/`. In the repository's **Settings > Pages**, set

@@ -70,6 +70,30 @@ jobs:
             test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
             gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease --jq 'if .isDraft then error("Docs require a published release") else . end'
           fi
+      - name: Fetch persistent site verification files
+        if: steps.context.outputs.deploy == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: build/site-verification
+          sparse-checkout: docs/public
+          persist-credentials: false
+      - name: Add Google ownership verification to the release site
+        if: steps.context.outputs.deploy == 'true'
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import shutil
+
+          for source in Path('build/site-verification/docs/public').glob('google*.html'):
+              if not re.fullmatch(r'google[0-9a-f]+\.html', source.name):
+                  raise ValueError('Invalid Google verification filename')
+              expected = f'google-site-verification: {source.name}'.encode('ascii')
+              if source.read_bytes().rstrip(b'\r\n') != expected:
+                  raise ValueError('Invalid Google verification content')
+              shutil.copyfile(source, Path('docs/public') / source.name)
+          PY
       - run: npm ci
       - name: Install the C++ declaration parser
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends clang
