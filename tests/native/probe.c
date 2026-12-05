@@ -20,7 +20,7 @@ int main(void) {
     }
     if (report.backend == CS_BACKEND_NONE) {
         if (report.enforced != 0 || report.reported != 0 || report.reason != CS_UNSUPPORTED) return 4;
-        if (cs_key_open(NULL, 0, 0, &key) != CS_UNSUPPORTED || key != NULL) return 5;
+        if (cs_key_open(NULL, 0, 0, &key) != CS_INVALID_REFERENCE || key != NULL) return 5;
     }
     return 0;
 }

@@ -91,7 +91,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends build-essential libcbor-dev libssl-dev libtss2-dev libudev-dev pkg-config ninja-build patchelf clang zlib1g-dev
+          sudo apt-get install -y --no-install-recommends build-essential libcbor-dev libssl-dev libtss2-dev libudev-dev pkg-config ninja-build patchelf clang swtpm zlib1g-dev
           curl --fail --location --retry 3 https://developers.yubico.com/libfido2/Releases/libfido2-1.17.0.tar.gz -o /tmp/libfido2-1.17.0.tar.gz
           read -r expected _ < tools/libfido2-linux.sha256
           printf '%s  %s\n' "$expected" /tmp/libfido2-1.17.0.tar.gz | sha256sum --check -
@@ -174,17 +174,18 @@ jobs:
           cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release -DCRYPTSEAL_BUILD_JVM=ON -DCRYPTSEAL_BUILD_EXAMPLES=ON "-DCRYPTSEAL_FIDO2_ROOT=${CRYPTSEAL_FIDO2_ROOT:-}"
           cmake --build build/ci --config Release --parallel
           ctest --test-dir build/ci -C Release --output-on-failure --output-junit results.xml
-      - name: Require macOS Swift and signing test registration
-        if: runner.os == 'macOS'
+      - name: Require macOS and Linux platform test registration
+        if: runner.os == 'macOS' || runner.os == 'Linux'
         run: |
           ctest --test-dir build/ci -C Release --show-only=json-v1 > build/ci/registered-tests.json
           python - <<'PY'
           import json
+          import sys
           from pathlib import Path
           tests = {test['name'] for test in json.loads(Path('build/ci/registered-tests.json').read_text())['tests']}
-          required = {'cryptseal.macos-swift', 'cryptseal.macos-simulated', 'cryptseal.signing', 'cryptseal.cpp', 'cryptseal.docs-native'}
+          required = {'cryptseal.macos-swift', 'cryptseal.macos-simulated', 'cryptseal.signing', 'cryptseal.cpp', 'cryptseal.docs-native'} if sys.platform == 'darwin' else {'cryptseal.linux-tpm-integration'}
           if not required <= tests:
-              raise SystemExit('Missing required macOS tests: ' + ', '.join(sorted(required - tests)))
+              raise SystemExit('Missing required platform tests: ' + ', '.join(sorted(required - tests)))
           PY
       - name: Test FIDO2 storage with the virtual CTAP authenticator
         if: runner.os == 'Linux'
@@ -220,6 +221,11 @@ jobs:
           args+=(--fixture build/jvm-fixture)
           python tests/run_binding_checks.py "${args[@]}"
           python tests/run_binding_checks.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
+      - name: Load the JNI SDK from a Fabric nested mod
+        if: runner.os == 'Linux'
+        run: |
+          version=$(tr -d '\r\n' < version.txt)
+          bash jvm/gradlew -p tests/fabric-loader --no-daemon run "-PsdkJar=$PWD/jvm/build/libs/cryptseal-$version.jar"
       - name: Audit Linux SDK, JNI, wheel and their resolved ELF dependencies
         if: runner.os == 'Linux'
         run: |

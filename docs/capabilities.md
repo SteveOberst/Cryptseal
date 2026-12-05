@@ -147,7 +147,7 @@ Backend identifiers have these meanings:
 
 | Value | Name | Scope |
 | --- | --- | --- |
-| 0 | `NONE` | No built-in mechanism; used by the Linux platform backend. |
+| 0 | `NONE` | No mechanism selected or available for the requested operation. |
 | 2 | `SECURE_ENCLAVE` | macOS preview: Secure Enclave key agreement for encryption and ECDSA for signing, with Touch ID policy. |
 | 3 | `FIDO2` | An explicitly selected external libfido2 authenticator. |
 | 4 | `WINDOWS_HELLO` | Windows Hello Key Credential Manager; used by encryption and signing. |
@@ -238,7 +238,7 @@ The SDK offers public-key encryption without authentication, but decryption uses
 a private-key operation. It does not expose a PIN fallback or credential
 deletion. Changes to biometric enrollment can invalidate a reference.
 
-### External FIDO2 and Linux
+### External FIDO2
 
 The external backend requires `hmac-secret`, credential protection, and an
 enrolled PIN or built-in verification. It requests mandatory verification and
@@ -248,9 +248,9 @@ The authenticator implements its verification policy. Reported device binding
 after enrollment describes
 non-backup credential flags, not binding to the host computer.
 
-The Linux built-in backend reports `NONE` and `UNSUPPORTED`. An external FIDO2
-device can still be selected in a libfido2-enabled build. Linux TPM presence or
-a desktop fingerprint reader does not enable a built-in backend.
+On Linux, use the built-in TPM backend for silent storage or choose an external
+FIDO2 provider for interactive storage. Cryptseal does not integrate a Linux
+desktop biometric service.
 
 ## Implementation coverage
 
@@ -261,9 +261,10 @@ path and from completed platform testing:
 | --- | --- | --- |
 | Windows Hello | Default storage and independent signing use the native Hello operation. | Both remain unestablished for this mechanism. Existing references reject strict hardware/device requirements. |
 | Windows Hello/TPM | New strict storage requires both Hello and a separate PCP/TPM key. | Both are enforced after concrete pair assessment under the local provider contract. This is separate from independent hardware attestation. |
+| Windows TPM | Silent storage through a TPM 2.0 key in the Windows Platform Crypto Provider. | Both are enforced after concrete key assessment. |
 | macOS Secure Enclave (preview) | Storage and signing configure Secure Enclave keys and native access control. | Hardware backing and device binding follow the native key mechanism. |
 | External FIDO2 | Storage uses mandatory UV and verified assertions; physical-token tests are pending. | Trusted hardware provenance isn't implemented. Backup flags are reported and aren't proof of host-computer binding. Strict requirements are rejected. |
-| Linux built-in | Unsupported; use an explicit external FIDO2 device. | No built-in key is created. |
+| Linux TPM | Silent storage through tpm2-tss and `/dev/tpmrm0`. | Both are enforced after TPM identity and key assessment. Control which local processes can access the TPM device. |
 
 The requirements API rejects missing properties instead of enabling a missing
 backend implementation. See [Verification status](#verification-status) for

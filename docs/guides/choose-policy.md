@@ -78,3 +78,20 @@ Test a candidate that succeeds, an unmet requirement, an unavailable provider,
 and cancellation. Ensure that each state produces the intended action and that
 saved references survive failed unlocks. Physical prompts and their cancellation
 need a coordinated hardware test; the software fixture covers API refusal paths.
+
+## Unlock a device-bound vault at startup
+
+For silent unlock, require `SILENT_OPERATIONS`, `HARDWARE_BACKED`, `DEVICE_BOUND`,
+and `NON_EXPORTABLE_KEY` in the same policy. Probe and use that policy for both
+enrollment and reopen. A vault can pass its randomly generated 32-byte AES key
+to `protect`, then store the resulting envelope and opaque reference together.
+Use the same associated data on every `unprotect` call for that record. Keep the
+recovered key for the session and encrypt the vault's records with your own
+authenticated-encryption implementation.
+
+Keep the original record when the selected mechanism is unavailable. An
+interactive or password-based mode needs a separate, explicit enrollment or
+migration. Keep application permissions in mind when choosing silent unlock:
+local software with access to the same underlying provider can unlock silently.
+See [Silent storage](../capabilities.md#silent-storage) and
+[Retain the original key state](../errors.md#retain-the-original-key-state).
