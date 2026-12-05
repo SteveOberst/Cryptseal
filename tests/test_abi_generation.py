@@ -9,12 +9,18 @@ from generate_abi_values import ROOT, contract, integer, outputs
 from generate_jna import signatures, java_command
 from unittest.mock import patch
 from generate_api import outputs as api_outputs, generate
-from cpp_api import load as cpp_contract, header_digest
+from cpp_api import load as cpp_contract, header_digest, normalized_type
 from copy import deepcopy
 import json
 
 
 class AbiGenerationTests(unittest.TestCase):
+    def test_clang_namespace_spelling_is_normalized(self):
+        self.assertEqual(normalized_type('cryptseal::Capability'), 'Capability')
+        self.assertEqual(normalized_type('const cryptseal::KeyPolicy &'), 'KeyPolicy')
+        self.assertEqual(normalized_type('std::vector<cryptseal::KeyProvider>'), 'std::vector<KeyProvider>')
+        self.assertEqual(normalized_type('other::cryptseal::Capability'), 'other::cryptseal::Capability')
+
     def test_jnaerator_jvm_can_be_selected_independently(self):
         with patch.dict('os.environ', {'CRYPTSEAL_JNAERATOR_JAVA': '/generator/java'}):
             self.assertEqual(java_command(), '/generator/java')

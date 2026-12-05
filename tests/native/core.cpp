@@ -48,7 +48,7 @@ void check_interruption(const cs_key* key, View ciphertext, View aad) {
     struct Paused { std::latch entered{1}; std::latch resume{1}; } paused;
     cs_operation* canceled = nullptr;
     CHECK(cs_operation_create(nullptr, 0, 0, 0, &canceled) == CS_OK);
-    std::jthread worker([&] {
+    std::thread worker([&] {
         cryptseal_fixture_unprotect_hook([](void* context) {
             auto& pause = *static_cast<Paused*>(context);
             pause.entered.count_down();
