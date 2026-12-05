@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,8 +26,9 @@ def main():
     parser.add_argument("--work", required=True, type=Path)
     args = parser.parse_args()
     java = shutil.which("java")
-    if not java:
-        raise SystemExit("Java 21 is required")
+    javac = shutil.which("javac")
+    if not java or not javac:
+        raise SystemExit("Java 21 JDK is required")
 
     jar = args.jar.resolve()
     java_options = ["-Xcheck:jni"]
@@ -54,6 +56,22 @@ def main():
     env = dict(os.environ, PYTHONPATH=str(args.python_package.resolve()), PYTHONDONTWRITEBYTECODE="1",
                CRYPTSEAL_TEST_FIXTURE="0")
     run(java, *java_options, "-cp", classpath, "tests/jvm/Smoke.java")
+    stripped = args.work.resolve() / "cryptseal-no-natives.jar"
+    with zipfile.ZipFile(jar) as source, zipfile.ZipFile(stripped, "w") as target:
+        for entry in source.infolist():
+            if not entry.filename.startswith("META-INF/cryptseal/"):
+                target.writestr(entry, source.read(entry.filename))
+    classes = args.work.resolve() / "load-status-classes"
+    classes.mkdir(parents=True, exist_ok=True)
+    run(javac, "-cp", str(stripped), "-d", str(classes), "tests/jvm/LoadStatus.java")
+    test_classpath = os.pathsep.join((str(classes), str(stripped)))
+    run(java, "-cp", test_classpath, "LoadStatusCheck", "missing")
+    run(java, "-Dcryptseal.binding=invalid", "-cp", test_classpath,
+        "LoadStatusCheck", "invalid-binding")
+    run(java, "-Dcryptseal.native.platform=../../invalid", "-cp", test_classpath,
+        "LoadStatusCheck", "invalid-platform")
+    run(java, "-Dcryptseal.native.platform=unsupported-target", "-cp", test_classpath,
+        "LoadStatusCheck", "unsupported")
     if args.jna_classpath:
         run(java, "-Dcryptseal.test.binding=jna", "-cp", classpath, "tests/jvm/Smoke.java")
         # Force JNI with both modules present, using the JNI-enabled JAR.

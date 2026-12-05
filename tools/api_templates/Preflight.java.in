@@ -11,7 +11,7 @@ public record Preflight(@FIELDS@) {
 
     static Preflight query(KeyPolicy policy, java.util.function.IntFunction<int[]> operation) {
         Objects.requireNonNull(policy, "policy");
-        return new Preflight(policy, Bindings.api().loaded()
+        return new Preflight(policy, Bindings.loadStatus().loaded()
                 ? Capabilities.decode(operation.apply(policy.mask())) : Capabilities.unsupported());
     }
 
