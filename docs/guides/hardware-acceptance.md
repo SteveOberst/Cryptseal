@@ -1,0 +1,29 @@
+# Run the JVM hardware acceptance flow
+
+Use this acceptance flow on a system where the silent hardware policy is
+available. It requires Java 21 and a JNI-enabled Cryptseal JAR. The flow probes
+without UI, creates two keys with distinct labels, and opens both from a second
+Java process. It requires `SILENT_OPERATIONS`, `HARDWARE_BACKED`,
+`DEVICE_BOUND`, and `NON_EXPORTABLE_KEY` for both created and reopened keys.
+
+Choose a new private directory. The tool writes opaque key references, encrypted
+records, and random 32-byte payload and associated-data test values there. Keep
+the directory to repeat the open step or to investigate a failure.
+
+Run the acceptance script from the repository root:
+
+```sh
+python tests/run_hardware_acceptance.py \
+  --jar jvm/build/libs/cryptseal-0.1.0-beta.1.jar \
+  --directory /private/path/cryptseal-hardware-acceptance
+```
+
+Replace the JAR path with the JNI-enabled build that you want to verify. The
+script reports system and JVM facts, runs a UI-free policy preflight, then
+starts separate Java processes for enrollment and reopening. If strict
+preflight is unavailable, it stops before creating the directory or a key.
+
+The flow retains credentials by default. On Windows, pass
+`--cleanup-windows` to attempt credential deletion after reopen and verify that
+the references no longer open. Other platforms retain the credentials and
+references; the tool does not report unsupported deletion as success.

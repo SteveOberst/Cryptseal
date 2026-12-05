@@ -18,16 +18,17 @@ must include the Windows SDK and C++/WinRT headers. MinGW cannot build the
 Windows Hello backend; its headers also produce misleading unresolved-symbol
 diagnostics for these sources. Reload CMake after changing the toolchain.
 
-Prepare the platform dependencies for the mechanism you build:
-
-See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
-older-baseline compatibility build and ELF audit used by CI.
+Prepare the platform dependencies for the mechanism you build.
 
 | Platform | Toolchain and dependencies |
 | --- | --- |
 | Windows x64 | An x64 Visual Studio developer shell with MSVC or compatible clang-cl, Windows SDK, and C++/WinRT headers. Development builds use SDK 10.0.26100. MinGW is rejected. External FIDO2 additionally needs the official Windows libfido2 SDK. |
 | macOS ARM64 | Xcode Command Line Tools with Swift, CryptoKit, Security, and LocalAuthentication. External FIDO2 needs libfido2 and pkg-config. Secure Enclave support is preview. |
-| Linux x64 | A C++20 compiler, OpenSSL 3 development files, pkg-config, and patchelf. External FIDO2 needs libfido2 1.14+ development files. |
+| Linux x64 | A C++20 compiler, OpenSSL 3 development files, pkg-config, and patchelf. External FIDO2 needs libfido2 1.14+ development files. Silent TPM storage needs tpm2-tss 3.2+ development files. |
+
+See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
+release build baseline and ELF audit. To test device-bound storage against an
+installed SDK, use the [JVM hardware acceptance flow](guides/hardware-acceptance.md).
 
 On Ubuntu, install the native dependencies used by CI:
 
