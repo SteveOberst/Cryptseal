@@ -37,10 +37,7 @@ bool device_present() {
 struct Context final {
     TSS2_TCTI_CONTEXT* tcti{};
     ESYS_CONTEXT* esys{};
-    ~Context() {
-        if (esys) Esys_Finalize(&esys);
-        if (tcti) Tss2_TctiLdr_Finalize(&tcti);
-    }
+    ~Context();
 };
 
 struct Api final {
@@ -94,6 +91,11 @@ Api& api() {
 #define Esys_RSA_Decrypt api().esys_rsa_decrypt
 #define Tss2_TctiLdr_Initialize api().tcti_initialize
 #define Tss2_TctiLdr_Finalize api().tcti_finalize
+
+Context::~Context() {
+    if (esys) Esys_Finalize(&esys);
+    if (tcti) Tss2_TctiLdr_Finalize(&tcti);
+}
 
 std::unique_ptr<Context> connect() {
     auto context = std::make_unique<Context>();
