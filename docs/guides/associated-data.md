@@ -1,8 +1,11 @@
 # Bind records to their context
 
-Use associated data (AAD) to bind ciphertext to a stable record identifier or
-format version. AAD is authenticated but is not encrypted. Store its bytes, or
-enough information to reconstruct them, alongside the record.
+Use associated data (AAD) to authenticate a record identifier or format version
+with the ciphertext. AAD stays readable. To bind a ciphertext to a record, derive
+the expected identifier from the record your application requested. For example,
+use the account ID and setting name from the lookup. If the application takes
+the identifier from the stored record alone, replacing the whole record can also
+replace the identifier it checks.
 
 With an already open encryption key, pass the same bytes to both operations:
 

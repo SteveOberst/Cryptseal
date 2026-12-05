@@ -206,4 +206,5 @@ doesn't duplicate or merge either dependency. JNAerator runs at build time.
 ## ABI compatibility
 
 Both transports require ABI 5 and reject mismatched libraries during
-initialization. Stored-data and reference formats are versioned independently.
+initialization. See [Stored format compatibility](../security.md#stored-format-compatibility)
+for SDK upgrades that use existing records.

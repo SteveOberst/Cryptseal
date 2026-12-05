@@ -150,6 +150,7 @@ automatically wiped.
 ## ABI compatibility
 
 The loader requires ABI 5 and raises `ImportError` for a mismatched library.
-Stored-data and reference formats are versioned independently of the ABI.
+See [Stored format compatibility](../security.md#stored-format-compatibility)
+for SDK upgrades that use existing records.
 The build installs the complete generated package; `python/src/cryptseal`
 contains private runtime support and isn't an importable SDK checkout.

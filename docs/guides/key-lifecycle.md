@@ -81,6 +81,11 @@ legacy Windows Hello reference; retain it and handle that failure explicitly.
 A capability report on an open handle is a snapshot; reopen to obtain another
 key-specific assessment.
 
+Before upgrading the SDK, use the target version to open a copy of the saved
+reference and decrypt an existing record with its original policy and associated
+data. Keep the original record and a working SDK build until you verify the
+upgrade. See [Stored format compatibility](../security.md#stored-format-compatibility).
+
 ## Handle failure without losing state
 
 Keep the reference and ciphertext when an operation is cancelled or temporarily

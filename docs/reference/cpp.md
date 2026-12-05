@@ -169,4 +169,5 @@ Application-owned standard containers aren't automatically wiped.
 ## ABI compatibility
 
 The wrapper requires ABI 5 and throws `std::runtime_error` for a mismatched
-library. Stored-data and reference formats are versioned independently.
+library. See [Stored format compatibility](../security.md#stored-format-compatibility)
+for SDK upgrades that use existing records.

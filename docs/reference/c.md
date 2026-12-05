@@ -347,7 +347,8 @@ Serialize each raw handle's calls and close, as with encryption handles.
 
 ## ABI compatibility
 
-The public ABI version is 4. Use bindings generated from the matching headers;
-the supplied loaders reject a library reporting another ABI version. JNA
-mappings are generated and checked during the build. Stored-data formats are
-versioned independently of the C ABI number.
+Use bindings generated from headers with the same `CS_ABI_VERSION` as the
+native library. The supplied loaders reject an ABI mismatch. The build
+generates and checks the JNA mappings. See
+[Stored format compatibility](../security.md#stored-format-compatibility)
+for SDK upgrades that use existing records.

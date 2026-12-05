@@ -30,7 +30,7 @@ See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
 release build baseline and ELF audit. To test device-bound storage against an
 installed SDK, use the [JVM hardware acceptance flow](guides/hardware-acceptance.md).
 
-On Ubuntu, install the base native build dependencies.
+On Ubuntu, install the base native build dependencies:
 
 ```shell
 sudo apt-get update
@@ -38,9 +38,10 @@ sudo apt-get install libssl-dev pkg-config ninja-build patchelf clang
 ```
 
 For Linux TPM storage, install `libtss2-dev`. Install `swtpm` to run the TPM
-integration test. For a build with FIDO2, provide libfido2 1.14 or later. The
-[release build](guides/linux-glibc-compatibility.md) compiles its pinned libfido2
-version on Ubuntu 22.04.
+integration test. Before configuring the default build on Linux, provide
+libfido2 1.14 or later. The [release build](guides/linux-glibc-compatibility.md)
+compiles its pinned libfido2 version on Ubuntu 22.04. To build without external
+FIDO2, configure with `-DCRYPTSEAL_WITH_FIDO2=OFF`.
 
 On macOS, install the external dependencies used by the runner definition:
 
@@ -160,9 +161,18 @@ To compare a fresh generation with the build output, run:
 python tools/generate_jna.py --check
 ```
 
-Build a Python wheel with the command in
-[Setup](getting-started.md#build-from-source). On macOS, set
-`MACOSX_DEPLOYMENT_TARGET=12.0` for that wheel build to match the source target.
+To build a Python wheel, run this command from the repository root:
+
+```shell
+python -m pip wheel . --no-deps --wheel-dir dist
+```
+
+On macOS, set `MACOSX_DEPLOYMENT_TARGET=12.0` for the wheel build. On Windows,
+add the [libfido2 SDK option](#prepare-the-toolchain) if you need external FIDO2.
+If you build without FIDO2 on Linux or macOS, pass
+`-C cmake.define.CRYPTSEAL_WITH_FIDO2=OFF` to pip. Check that `dist` contains the
+wheel before running the language package checks.
+
 Unix package staging copies selected native dependencies, flattens SONAME
 symlinks, and rewrites sibling-library search paths. Linux still relies on
 compatible system libc and libudev; the Ubuntu wheel is not a manylinux
@@ -395,7 +405,7 @@ The simulated provider exists only in a separate test library. Production has no
 runtime switch or software fallback. Its capability reports model the macOS
 contract for tests; they aren't hardware evidence. See the
 [simulation test setup](https://github.com/SteveOberst/Cryptseal/blob/main/modules/macos/tests/README.md)
-for controls, artifacts and test scope.
+for controls, artifacts, and test scope.
 
 Pull requests run CI directly. Main pushes enter through `release.yml`, which
 calls the same CI workflow and uses its tested artifacts in that run. This
@@ -564,8 +574,8 @@ kotlinc -jvm-target 21 \
   -include-runtime -d build/doc-vault-kotlin.jar
 ```
 
-Use a separate empty directory for each enrollment example. From
-`build/example-vault`, these commands run the vault twice in separate processes:
+Create an empty `build/example-vault` directory and change to it. Run the
+commands for your language to enroll and reopen in separate processes:
 
 ::: code-group
 

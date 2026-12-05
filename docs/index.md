@@ -61,8 +61,8 @@ verification. See [platform capabilities](capabilities.md#mechanisms).
 
 ## Project status
 
-The first whole-library release is beta. macOS and Secure Enclave support are
-a preview feature. The default Windows Hello encryption path and
+Cryptseal is beta software. macOS and Secure Enclave support are a preview
+feature. The default Windows Hello encryption path and
 independent signing passed local device tests through Python, JNI, and JNA.
 The strict Hello/TPM storage path also passed local enrollment, decryption,
 cancellation, and partial-cleanup checks. A record created before a Windows
