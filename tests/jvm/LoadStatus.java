@@ -4,6 +4,7 @@ import io.github.steveoberst.cryptseal.LoadStatus;
 import io.github.steveoberst.cryptseal.Capabilities;
 import io.github.steveoberst.cryptseal.SecureKey;
 import io.github.steveoberst.cryptseal.SigningKey;
+import io.github.steveoberst.cryptseal.Status;
 
 /** Checks repeated nonthrowing loading and the operation failure path without native resources. */
 class LoadStatusCheck {
@@ -30,14 +31,18 @@ class LoadStatusCheck {
             throw new AssertionError("Storage probe did not return unavailable capabilities");
         if (signing.canCreate() || signing.capabilities().availability() != Capabilities.Availability.UNSUPPORTED)
             throw new AssertionError("Signing probe did not return unavailable capabilities");
-        expectUnavailable(() -> SecureKey.create());
-        expectUnavailable(() -> SigningKey.create());
+        var reason = status instanceof LoadStatus.LoadError ? Status.LIBRARY_NOT_LOADED : Status.UNSUPPORTED;
+        if (storage.capabilities().reason() != reason || signing.capabilities().reason() != reason)
+            throw new AssertionError("Unexpected unavailable reason: " + reason);
+        expectUnavailable(reason, () -> SecureKey.create());
+        expectUnavailable(reason, () -> SigningKey.create());
     }
 
-    private static void expectUnavailable(Runnable operation) {
+    private static void expectUnavailable(Status reason, Runnable operation) {
         try {
             operation.run();
         } catch (CryptsealException expected) {
+            if (expected.status() != reason) throw new AssertionError("Unexpected status", expected);
             return;
         } catch (LinkageError escaped) {
             throw new AssertionError("Expected load failure to use CryptsealException", escaped);

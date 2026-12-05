@@ -55,7 +55,8 @@ python -m pip install cryptseal-@CRYPTSEAL_PYTHON_VERSION@-py3-none-win_amd64.wh
 You can also pass the wheel's download URL directly to `python -m pip install`.
 The download link pins the documentation's release.
 
-Linux x64 uses the `linux_x86_64` wheel built on Ubuntu 24.04; macOS ARM64 uses
+Linux x64 uses the `linux_x86_64` wheel built on Ubuntu 22.04 and checked against
+glibc 2.35. macOS ARM64 uses
 `macosx_12_0_arm64`. The wheel includes its matching native library.
 No separate Python package registry is required. Build from source when the
 prebuilt Linux wheel doesn't match your distribution's system-library versions.
@@ -78,6 +79,11 @@ These are Gradle Kotlin DSL settings for both Java and Kotlin applications.
 Maven Central supplies third-party dependencies such as JNA; the exclusive
 repository rule resolves only the two Cryptseal modules from GitHub Releases.
 The SDK JAR includes the platform libraries and uses JNI without a JNA dependency.
+
+The SDK packages Windows x64, Linux x64, and macOS ARM64 (preview). On macOS
+x64, Linux ARM64, and Windows ARM64 it reports an unsupported target when run
+on a JVM of that architecture. Call `Cryptseal.loadStatus()` to check loading
+before offering a vault mode. See the [JVM reference](reference/jvm.md#exceptions-and-transport-internals).
 
 ### Select JNA or JNI
 

@@ -21,8 +21,6 @@ import net.fabricmc.loader.impl.metadata.VersionOverrides;
 
 /** Exercises Fabric Loader's nested mod discovery and KnotClassLoader without Minecraft. */
 public final class FabricResourceSmoke {
-    private static final byte[] INVALID_NATIVE = {0x43, 0x53, 0x54, 0x45, 0x53, 0x54};
-
     public static void main(String[] args) throws Exception {
         if (args.length != 1) throw new IllegalArgumentException("Pass the built SDK JAR path");
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
@@ -36,11 +34,13 @@ public final class FabricResourceSmoke {
         String library = System.mapLibraryName("cryptseal");
         String resource = "META-INF/cryptseal/" + platform + "/" + library;
         Path sdkFixture = Files.createTempFile("cryptseal-fabric-sdk-", ".jar");
-        addResource(Path.of(args[0]), sdkFixture, resource);
+        byte[] expectedNative = wrapSdk(Path.of(args[0]), sdkFixture, resource);
         Path mod = Files.createTempFile("cryptseal-fabric-mod-", ".jar");
         writeModJar(sdkFixture, mod);
 
         Path gameDir = Files.createTempDirectory("cryptseal-fabric-game-");
+        Path nativeRoot = gameDir.resolve("native");
+        System.setProperty("cryptseal.native.dir", nativeRoot.toString());
         new Knot(EnvType.CLIENT);
         GameProvider provider = (GameProvider) java.lang.reflect.Proxy.newProxyInstance(
                 GameProvider.class.getClassLoader(), new Class<?>[] {GameProvider.class},
@@ -79,49 +79,57 @@ public final class FabricResourceSmoke {
         addUrl.invoke(knot, nestedSdk.toUri().toURL());
 
         try (InputStream stream = knot.getResourceAsStream(resource)) {
-            if (stream == null || !java.util.Arrays.equals(stream.readAllBytes(), INVALID_NATIVE))
+            if (stream == null || !java.util.Arrays.equals(stream.readAllBytes(), expectedNative))
                 throw new AssertionError("KnotClassLoader could not read the SDK native resource");
         }
         Class<?> cryptseal = Class.forName("io.github.steveoberst.cryptseal.Cryptseal", true, knot);
         if (cryptseal.getClassLoader() != knot)
             throw new AssertionError("The SDK was not defined by KnotClassLoader");
         Object loadStatus = cryptseal.getMethod("loadStatus").invoke(null);
-        if (!loadStatus.getClass().getSimpleName().equals("LoadError"))
-            throw new AssertionError("Expected invalid test native to produce LoadError: " + loadStatus);
+        if (!loadStatus.getClass().getSimpleName().equals("Loaded"))
+            throw new AssertionError("Failed to load the staged native library: " + loadStatus);
 
-        Path extractionRoot = Path.of(System.getProperty("java.io.tmpdir"), "cryptseal", "dev", platform);
+        String version;
+        try (var stream = knot.getResourceAsStream("META-INF/cryptseal/version.txt")) {
+            if (stream == null) throw new AssertionError("The staged SDK JAR must provide its version");
+            version = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+        }
+        Path extractionRoot = nativeRoot.resolve("cryptseal").resolve(version).resolve(platform);
         try (var instances = Files.list(extractionRoot)) {
-            Path extracted = instances.filter(Files::isDirectory)
+            boolean matched = instances.filter(Files::isDirectory)
                     .map(directory -> directory.resolve(library))
-                    .filter(Files::isRegularFile).findFirst()
-                    .orElseThrow(() -> new AssertionError("Knot resource was not extracted"));
-            if (!java.util.Arrays.equals(Files.readAllBytes(extracted), INVALID_NATIVE))
-                throw new AssertionError("Extracted resource bytes did not match the Fabric fixture");
+                    .filter(Files::isRegularFile)
+                    .anyMatch(extracted -> matches(extracted, expectedNative));
+            if (!matched) throw new AssertionError("Knot resource was not extracted");
         }
         System.out.println("PASS: Fabric " + FabricLoaderImpl.VERSION
                 + " ModDiscoverer found the nested SDK; KnotClassLoader loaded it and extracted its native resource");
     }
 
-    private static void addResource(Path source, Path target, String resource) throws Exception {
+    private static boolean matches(Path extracted, byte[] expected) {
+        try { return java.util.Arrays.equals(Files.readAllBytes(extracted), expected); }
+        catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+    }
+
+    private static byte[] wrapSdk(Path source, Path target, String resource) throws Exception {
         try (JarFile input = new JarFile(source.toFile());
              JarOutputStream output = new JarOutputStream(Files.newOutputStream(target))) {
             Enumeration<JarEntry> entries = input.entries();
             while (entries.hasMoreElements()) {
                 JarEntry entry = entries.nextElement();
-                if (entry.getName().startsWith("META-INF/cryptseal/")) continue;
                 output.putNextEntry(new JarEntry(entry.getName()));
                 if (!entry.isDirectory()) {
                     try (InputStream stream = input.getInputStream(entry)) { stream.transferTo(output); }
                 }
                 output.closeEntry();
             }
-            output.putNextEntry(new JarEntry(resource));
-            output.write(INVALID_NATIVE);
-            output.closeEntry();
             output.putNextEntry(new JarEntry("fabric.mod.json"));
             output.write(("{\"schemaVersion\":1,\"id\":\"cryptseal_sdk\",\"version\":\"0.1.0\","
                     + "\"environment\":\"*\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             output.closeEntry();
+            var nativeEntry = input.getJarEntry(resource);
+            if (nativeEntry == null) throw new AssertionError("Stage the platform native library in the SDK JAR");
+            try (var stream = input.getInputStream(nativeEntry)) { return stream.readAllBytes(); }
         }
     }
 

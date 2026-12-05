@@ -9,8 +9,7 @@ final class Bindings {
 
     private Bindings() {}
     static NativeBindings api() {
-        ensureLoaded();
-        if (api == null) throw new CryptsealException(Status.UNSUPPORTED.code(), message(loadStatus));
+        requireLoaded();
         return api;
     }
 
@@ -19,10 +18,11 @@ final class Bindings {
 
     static void requireLoaded() {
         var status = loadStatus();
-        if (status instanceof LoadStatus.UnsupportedPlatform)
-            throw new CryptsealException(Status.UNSUPPORTED.code(), "Platform or architecture unsupported");
-        if (status instanceof LoadStatus.LoadError error)
-            throw new CryptsealException(Status.UNSUPPORTED.code(), message(error));
+        if (!status.loaded()) throw new CryptsealException(failureStatus(status).code(), message(status));
+    }
+
+    static Status failureStatus(LoadStatus status) {
+        return status instanceof LoadStatus.LoadError ? Status.LIBRARY_NOT_LOADED : Status.UNSUPPORTED;
     }
 
     private static String message(LoadStatus status) {
@@ -33,9 +33,9 @@ final class Bindings {
     private static synchronized void ensureLoaded() {
         if (loadStatus != null) return;
         String platform = "unknown";
-        String selection = System.getProperty("cryptseal.binding", "auto");
-        selected = selection.equals("auto") ? "jni" : selection;
         try {
+            String selection = System.getProperty("cryptseal.binding", "auto");
+            selected = selection.equals("auto") ? "jni" : selection;
             if (!selection.equals("auto") && !selection.equals("jna") && !selection.equals("jni"))
                 throw new IllegalArgumentException("cryptseal.binding must be auto, jna, or jni");
             platform = io.github.steveoberst.cryptseal.internal.NativeLibrary.platform();
@@ -45,7 +45,8 @@ final class Bindings {
                 return;
             }
             api = select(selection);
-            loadStatus = api.name().equals("jni") ? Native.loadStatus()
+            selected = api.name();
+            loadStatus = selected.equals("jni") ? Native.loadStatus()
                     : api.loaded() ? new LoadStatus.Loaded(platform)
                             : new LoadStatus.UnsupportedPlatform(
                                     System.getProperty("os.name", ""), System.getProperty("os.arch", ""));

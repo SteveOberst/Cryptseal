@@ -164,14 +164,16 @@ is unsupported or extraction, linking, or ABI validation fails. It does not
 throw for these expected failures. `Cryptseal.loadStatus()` returns the cached
 `LoadStatus.Loaded`, `LoadStatus.UnsupportedPlatform`, or `LoadStatus.LoadError`
 result for the class loader. A load error includes its platform, message, and
-cause. Operations still throw `CryptsealException` when the native library is
-unavailable. `Cryptseal.binding()` reports the selected transport even after a
-load failure.
+cause. A failed load sets the preflight reason to `LIBRARY_NOT_LOADED`.
+Unsupported targets use `UNSUPPORTED`. Operations throw `CryptsealException`
+with the same status. `Cryptseal.binding()` reports the selected transport
+even after a load failure.
 
 Set `cryptseal.native.platform` to override the resource platform identifier,
 `cryptseal.native.version` to override the extraction version directory, and
-`java.io.tmpdir` to choose the extraction root. Each load uses a unique instance
-directory below `cryptseal/<version>/<platform>`.
+`cryptseal.native.dir` to choose the extraction root. Defaults use the packaged
+SDK version and `java.io.tmpdir`. Each load uses a unique instance directory
+below `cryptseal/<version>/<platform>`.
 
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid
@@ -185,11 +187,6 @@ The `internal` and `jna.internal` packages contain transport details. The
 separate `cryptseal-jna` dependency contains JNAerator-generated C mappings
 and the adapter; it depends on the base SDK and the locked JNA runtime. It
 doesn't duplicate or merge either dependency. JNAerator runs at build time.
-
-An invalid `cryptseal.binding` property, extraction failure, missing JNA
-dependency, or linkage error can fail class initialization. An unsupported
-target can return an unsupported preflight; a missing library for an expected
-target is a loading error.
 
 ## ABI compatibility
 

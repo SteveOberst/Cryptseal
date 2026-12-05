@@ -53,11 +53,16 @@ public final class NativeLibrary {
                     throw new UnsatisfiedLinkError("Missing Cryptseal resource " + resource);
                 return null;
             }
-            String version = System.getProperty("cryptseal.native.version",
-                    NativeLibrary.class.getPackage().getImplementationVersion() == null
-                            ? "dev" : NativeLibrary.class.getPackage().getImplementationVersion());
-            if (!safe(version) || !safe(platform)) throw new IOException("Invalid native extraction directory setting");
-            var parent = Path.of(System.getProperty("java.io.tmpdir"), "cryptseal", version, platform);
+            String version = System.getProperty("cryptseal.native.version");
+            if (version == null) {
+                try (var packaged = resource("/META-INF/cryptseal/version.txt")) {
+                    version = packaged == null ? "dev" :
+                            new String(packaged.readAllBytes(), StandardCharsets.UTF_8).trim();
+                }
+            }
+            if (!safe(version)) throw new IOException("Invalid native extraction directory setting");
+            var root = System.getProperty("cryptseal.native.dir", System.getProperty("java.io.tmpdir"));
+            var parent = Path.of(root, "cryptseal", version, platform);
             Files.createDirectories(parent);
             var directory = Files.createTempDirectory(parent, "instance-");
             directory.toFile().deleteOnExit();
@@ -72,8 +77,7 @@ public final class NativeLibrary {
                                        .toArray(String[] ::new);
             }
             for (String dependency : dependencies) {
-                if (dependency.contains("/") || dependency.contains("\\") ||
-                    dependency.contains(".."))
+                if (!safe(dependency))
                     throw new IOException("Invalid bundled native dependency name");
                 try (var bundled = resource(base + dependency)) {
                     if (bundled == null)
@@ -99,7 +103,6 @@ public final class NativeLibrary {
     }
 
     private static boolean safe(String value) {
-        return value != null && !value.isBlank() && !value.equals(".") && !value.equals("..")
-                && !value.contains("/") && !value.contains("\\") && value.indexOf('\0') < 0;
+        return value != null && value.matches("[A-Za-z0-9][A-Za-z0-9._+-]*") && !value.endsWith(".");
     }
 }

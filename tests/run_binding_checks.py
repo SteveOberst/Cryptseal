@@ -56,6 +56,7 @@ def main():
     env = dict(os.environ, PYTHONPATH=str(args.python_package.resolve()), PYTHONDONTWRITEBYTECODE="1",
                CRYPTSEAL_TEST_FIXTURE="0")
     run(java, *java_options, "-cp", classpath, "tests/jvm/Smoke.java")
+    args.work.mkdir(parents=True, exist_ok=True)
     stripped = args.work.resolve() / "cryptseal-no-natives.jar"
     with zipfile.ZipFile(jar) as source, zipfile.ZipFile(stripped, "w") as target:
         for entry in source.infolist():

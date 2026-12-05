@@ -318,6 +318,14 @@ def package_jvm(args: argparse.Namespace) -> None:
     for module in ('cryptseal', 'cryptseal-jna'):
         (output/f'{module}-{version}.ivy.xml').write_bytes(ivy_descriptor(module, version))
     check_jvm_modules(output, version)
+    sdk = output / f"cryptseal-{version}.jar"
+    print(f"JVM SDK JAR: {sdk.stat().st_size:,} bytes")
+    with zipfile.ZipFile(sdk) as archive:
+        for platform in sorted(PLATFORMS):
+            prefix = f"META-INF/cryptseal/{platform}/"
+            size = sum(entry.compress_size for entry in archive.infolist()
+                       if entry.filename.startswith(prefix))
+            print(f"{platform} compressed native resources: {size:,} bytes")
     metadata = output / "metadata.json"
     metadata.write_text(json.dumps({"version": version, "platform": "jvm", "commit": args.commit}, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     write_sums(output, [output / name for name in sorted(jvm_asset_names(version))] + [metadata])
