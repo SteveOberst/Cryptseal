@@ -87,10 +87,13 @@ before offering a vault mode. See the [JVM reference](reference/jvm.md#exception
 
 ### Embed the compact JNI SDK
 
-If your application uses only system providers, select the `compact` classifier
-or run the Gradle example with `-PcryptsealCompact=true`. This JAR contains the
-same Java and Kotlin API and the built-in Windows, Linux, and macOS (preview)
-providers. It omits the external FIDO2 backend and its native dependencies.
+Choose the compact SDK for a Java or Kotlin application that uses JNI and the
+built-in system providers. It includes Windows x64, Linux x64, and macOS ARM64
+(preview) libraries. It omits the external FIDO2 backend and its dependencies.
+
+Check that your [release's assets](https://github.com/SteveOberst/Cryptseal/releases/tag/v@CRYPTSEAL_VERSION@)
+include `cryptseal-@CRYPTSEAL_VERSION@-compact.jar`. Add the `compact` classifier
+to the SDK dependency in `build.gradle.kts`:
 
 ```kotlin
 dependencies {
@@ -98,8 +101,10 @@ dependencies {
 }
 ```
 
-Include one SDK JAR in the application. Use the full SDK for external FIDO2
-credentials or when resolving the `cryptseal-jna` dependency.
+Bundle a single SDK JAR with your application. Use the full SDK for external
+FIDO2 credentials or JNA. You can try the compact SDK with the Gradle example
+by passing `-PcryptsealCompact=true`. After switching packages, call
+`Cryptseal.loadStatus()` and probe the policy your application uses.
 
 ### Select JNA or JNI
 

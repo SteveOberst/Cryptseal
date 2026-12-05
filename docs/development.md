@@ -359,17 +359,13 @@ production storage adapter through tpm2-tss.
 
 ## Package a distribution
 
-The CI definition builds Windows x64, macOS ARM64, and Linux x64. It also builds
-a second JNI library for each platform with `CRYPTSEAL_WITH_FIDO2=OFF` and tests
-it before assembling the compact SDK JAR. To produce a local compact JAR, stage
-that native build's `jvm` install component in `build/jvm-compact-natives` and
-run `bash jvm/gradlew -p jvm compactJar`. The release package checks all three
-platforms and the identity of the SDK classes in both JARs.
+CI builds and tests the full and compact JNI libraries on Windows x64, macOS
+ARM64, and Linux x64. The distribution check verifies the three platform
+libraries in each SDK JAR and compares the JVM class files.
 
-CI runs native tests, builds wheels, and runs JNI/JNA, generated-layout, and macOS package
-audits. Workflow execution is separate from defining these checks. A focused
-manual run can select one platform; only `all` assembles the combined release
-distribution.
+CI runs native tests, builds wheels, and runs JNI/JNA, generated-layout, and
+macOS package checks. Select a single platform for a focused manual run or use
+`all` to assemble the combined release distribution.
 
 On macOS, CTest includes the production Swift capsule and crypto bridge with
 software P-256 recipients, malformed capsules, authentication-context settings,
@@ -406,11 +402,32 @@ calls the same CI workflow and uses its tested artifacts in that run. This
 avoids building every platform twice for the same main push. Manual CI runs
 remain available for a focused platform or the release-upload recovery path.
 
-`releaseJars` requires all three staged native libraries. It builds separate
-base-SDK and JNA JARs, source JARs, and Javadocs. `package_release.py package-jvm`
+For `releaseJars`, stage native libraries for all three platforms for both SDK
+variants. The task builds the full SDK, compact SDK, and JNA JARs, along with
+sources and Javadocs for the full SDK and JNA. `package_release.py package-jvm`
 adds Ivy descriptors and checksums for GitHub Releases. The JNA descriptor
 depends on the matching base SDK and the JNA runtime version from the committed
 Gradle lockfile. No Cryptseal package is published to Maven Central.
+
+### Build a compact JNI JAR
+
+Set up the native toolchain and JDK 21 for your platform. To build and stage
+native files for a local compact SDK, run the following commands. On Windows,
+use the Visual Studio developer shell and run each command on one line.
+
+```shell
+cmake -S . -B build/compact-native -DCMAKE_BUILD_TYPE=Release \
+  -DCRYPTSEAL_BUILD_JVM=ON -DCRYPTSEAL_WITH_FIDO2=OFF -DBUILD_TESTING=OFF
+cmake --build build/compact-native --config Release --parallel
+cmake --install build/compact-native --config Release --component jvm \
+  --prefix build/jvm-compact-natives
+bash jvm/gradlew -p jvm compactJar
+```
+
+On Windows, run `jvm\gradlew.bat -p jvm compactJar` for the Gradle step.
+Check that `jvm/build/libs/cryptseal-@CRYPTSEAL_VERSION@-compact.jar` exists.
+The local JAR contains the native libraries staged in `build/jvm-compact-natives`.
+CI stages all three platforms to produce the release artifact.
 
 ### Generate the language APIs
 
