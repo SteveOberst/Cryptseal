@@ -9,6 +9,12 @@ repositories {
 
 dependencies {
     implementation 'net.fabricmc:fabric-loader:0.16.10'
+    implementation 'org.ow2.asm:asm:9.7.1'
+    implementation 'org.ow2.asm:asm-analysis:9.7.1'
+    implementation 'org.ow2.asm:asm-commons:9.7.1'
+    implementation 'org.ow2.asm:asm-tree:9.7.1'
+    implementation 'org.ow2.asm:asm-util:9.7.1'
+    implementation 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
 }
 
 application {
