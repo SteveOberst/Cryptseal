@@ -21,8 +21,7 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CRYPTSEAL_TSS2_FOUND)
     find_program(SWTPM_EXECUTABLE swtpm)
-    find_program(SWTPM_IOCTL_EXECUTABLE swtpm_ioctl)
-    if(SWTPM_EXECUTABLE AND SWTPM_IOCTL_EXECUTABLE)
+    if(SWTPM_EXECUTABLE)
         add_executable(cryptseal-linux-tpm-integration
             "${PROJECT_SOURCE_DIR}/tests/linux/tpm_integration.cpp"
             "${PROJECT_SOURCE_DIR}/modules/linux/src/storage_tpm.cpp")
@@ -37,8 +36,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CRYPTSEAL_TSS2_FOUND)
             RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}" FOLDER Tests/Diagnostics)
         add_test(NAME cryptseal.linux-tpm-integration
             COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/linux/run_swtpm.py"
-                --swtpm "${SWTPM_EXECUTABLE}" --ioctl "${SWTPM_IOCTL_EXECUTABLE}"
-                --program "$<TARGET_FILE:cryptseal-linux-tpm-integration>")
+                --swtpm "${SWTPM_EXECUTABLE}" --program "$<TARGET_FILE:cryptseal-linux-tpm-integration>")
     endif()
 endif()
 
