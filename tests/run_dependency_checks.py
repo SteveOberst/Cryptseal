@@ -56,6 +56,10 @@ def main():
         if 'Storage:' not in output or 'Signing:' not in output:
             raise AssertionError('The release consumer did not complete its probes')
         print(f'Gradle: separate {transport} dependency resolved and application probes passed')
+    output = run([*command, 'run', '-PcryptsealCompact=true'], ROOT, 'jni')
+    if 'Storage:' not in output or 'Signing:' not in output:
+        raise AssertionError('The compact release consumer did not complete its probes')
+    print('Gradle: the compact JNI classifier resolved and application probes passed')
     if args.native_sdk:
         consumer = work/'native'
         shutil.copytree(ROOT/'examples/dependency/native', consumer)

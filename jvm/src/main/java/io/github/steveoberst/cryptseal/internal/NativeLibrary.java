@@ -62,10 +62,13 @@ public final class NativeLibrary {
             }
             if (!safe(version)) throw new IOException("Invalid native extraction directory setting");
             var root = System.getProperty("cryptseal.native.dir", System.getProperty("java.io.tmpdir"));
-            var parent = Path.of(root, "cryptseal", version, platform);
+            var extractionRoot = Path.of(root, "cryptseal");
+            var parent = extractionRoot.resolve(version).resolve(platform);
             Files.createDirectories(parent);
-            var directory = Files.createTempDirectory(parent, "instance-");
-            directory.toFile().deleteOnExit();
+            boolean windows = file.endsWith(".dll");
+            var directory = windows ? WindowsNativeFiles.create(extractionRoot, parent, platform)
+                    : Files.createTempDirectory(parent, "instance-");
+            if (!windows) directory.toFile().deleteOnExit();
             String[] dependencies = new String[0];
             String base = resource.substring(0, resource.lastIndexOf('/') + 1);
             try (var manifest =
@@ -84,14 +87,14 @@ public final class NativeLibrary {
                         throw new IOException("Missing bundled dependency: " + dependency);
                     {
                         var target = directory.resolve(dependency);
-                        target.toFile().deleteOnExit();
+                        if (!windows) target.toFile().deleteOnExit();
                         Files.copy(bundled, target);
                         System.load(target.toAbsolutePath().toString());
                     }
                 }
             }
             var library = directory.resolve(file);
-            library.toFile().deleteOnExit();
+            if (!windows) library.toFile().deleteOnExit();
             Files.copy(source, library);
             return library.toAbsolutePath();
         } catch (IOException failure) {

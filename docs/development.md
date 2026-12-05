@@ -30,7 +30,7 @@ See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
 release build baseline and ELF audit. To test device-bound storage against an
 installed SDK, use the [JVM hardware acceptance flow](guides/hardware-acceptance.md).
 
-On Ubuntu, install the base native build dependencies.
+On Ubuntu, install the base native build dependencies:
 
 ```shell
 sudo apt-get update
@@ -38,9 +38,10 @@ sudo apt-get install libssl-dev pkg-config ninja-build patchelf clang
 ```
 
 For Linux TPM storage, install `libtss2-dev`. Install `swtpm` to run the TPM
-integration test. For a build with FIDO2, provide libfido2 1.14 or later. The
-[release build](guides/linux-glibc-compatibility.md) compiles its pinned libfido2
-version on Ubuntu 22.04.
+integration test. Before configuring the default build on Linux, provide
+libfido2 1.14 or later. The [release build](guides/linux-glibc-compatibility.md)
+compiles its pinned libfido2 version on Ubuntu 22.04. To build without external
+FIDO2, configure with `-DCRYPTSEAL_WITH_FIDO2=OFF`.
 
 On macOS, install the external dependencies used by the runner definition:
 
@@ -160,9 +161,18 @@ To compare a fresh generation with the build output, run:
 python tools/generate_jna.py --check
 ```
 
-Build a Python wheel with the command in
-[Setup](getting-started.md#build-from-source). On macOS, set
-`MACOSX_DEPLOYMENT_TARGET=12.0` for that wheel build to match the source target.
+To build a Python wheel, run this command from the repository root:
+
+```shell
+python -m pip wheel . --no-deps --wheel-dir dist
+```
+
+On macOS, set `MACOSX_DEPLOYMENT_TARGET=12.0` for the wheel build. On Windows,
+add the [libfido2 SDK option](#prepare-the-toolchain) if you need external FIDO2.
+If you build without FIDO2 on Linux or macOS, pass
+`-C cmake.define.CRYPTSEAL_WITH_FIDO2=OFF` to pip. Check that `dist` contains the
+wheel before running the language package checks.
+
 Unix package staging copies selected native dependencies, flattens SONAME
 symlinks, and rewrites sibling-library search paths. Linux still relies on
 compatible system libc and libudev; the Ubuntu wheel is not a manylinux
@@ -359,11 +369,13 @@ production storage adapter through tpm2-tss.
 
 ## Package a distribution
 
-The CI definition builds Windows x64, macOS ARM64, and Linux x64. It defines
-native tests, wheels, JNI/JNA checks, generated-layout checks, and macOS package
-audits. Workflow execution is separate from defining these checks. A focused
-manual run can select one platform; only `all` assembles the combined release
-distribution.
+CI builds and tests the full and compact JNI libraries on Windows x64, macOS
+ARM64, and Linux x64. The distribution check verifies the three platform
+libraries in each SDK JAR and compares the JVM class files.
+
+CI runs native tests, builds wheels, and runs JNI/JNA, generated-layout, and
+macOS package checks. Select a single platform for a focused manual run or use
+`all` to assemble the combined release distribution.
 
 On macOS, CTest includes the production Swift capsule and crypto bridge with
 software P-256 recipients, malformed capsules, authentication-context settings,
@@ -393,18 +405,39 @@ The simulated provider exists only in a separate test library. Production has no
 runtime switch or software fallback. Its capability reports model the macOS
 contract for tests; they aren't hardware evidence. See the
 [simulation test setup](https://github.com/SteveOberst/Cryptseal/blob/main/modules/macos/tests/README.md)
-for controls, artifacts and test scope.
+for controls, artifacts, and test scope.
 
 Pull requests run CI directly. Main pushes enter through `release.yml`, which
 calls the same CI workflow and uses its tested artifacts in that run. This
 avoids building every platform twice for the same main push. Manual CI runs
 remain available for a focused platform or the release-upload recovery path.
 
-`releaseJars` requires all three staged native libraries. It builds separate
-base-SDK and JNA JARs, source JARs, and Javadocs. `package_release.py package-jvm`
+For `releaseJars`, stage native libraries for all three platforms for both SDK
+variants. The task builds the full SDK, compact SDK, and JNA JARs, along with
+sources and Javadocs for the full SDK and JNA. `package_release.py package-jvm`
 adds Ivy descriptors and checksums for GitHub Releases. The JNA descriptor
 depends on the matching base SDK and the JNA runtime version from the committed
 Gradle lockfile. No Cryptseal package is published to Maven Central.
+
+### Build a compact JNI JAR
+
+Set up the native toolchain and JDK 21 for your platform. To build and stage
+native files for a local compact SDK, run the following commands. On Windows,
+use the Visual Studio developer shell and run each command on one line.
+
+```shell
+cmake -S . -B build/compact-native -DCMAKE_BUILD_TYPE=Release \
+  -DCRYPTSEAL_BUILD_JVM=ON -DCRYPTSEAL_WITH_FIDO2=OFF -DBUILD_TESTING=OFF
+cmake --build build/compact-native --config Release --parallel
+cmake --install build/compact-native --config Release --component jvm \
+  --prefix build/jvm-compact-natives
+bash jvm/gradlew -p jvm compactJar
+```
+
+On Windows, run `jvm\gradlew.bat -p jvm compactJar` for the Gradle step.
+Check that `jvm/build/libs/cryptseal-@CRYPTSEAL_VERSION@-compact.jar` exists.
+The local JAR contains the native libraries staged in `build/jvm-compact-natives`.
+CI stages all three platforms to produce the release artifact.
 
 ### Generate the language APIs
 
@@ -541,8 +574,8 @@ kotlinc -jvm-target 21 \
   -include-runtime -d build/doc-vault-kotlin.jar
 ```
 
-Use a separate empty directory for each enrollment example. From
-`build/example-vault`, these commands run the vault twice in separate processes:
+Create an empty `build/example-vault` directory and change to it. Run the
+commands for your language to enroll and reopen in separate processes:
 
 ::: code-group
 

@@ -19,7 +19,9 @@ if __package__:
 else:
     from release_version import python_version, read_version
 
-PLATFORMS = ("windows-x86_64", "macos-aarch64", "linux-x86_64")
+JNI_LIBRARIES = {"windows-x86_64": "cryptseal.dll", "macos-aarch64": "libcryptseal.dylib",
+                 "linux-x86_64": "libcryptseal.so"}
+PLATFORMS = tuple(JNI_LIBRARIES)
 TEST_FIXTURE_MARKER = b"CRYPTSEAL_TEST_FIXTURE_DO_NOT_DISTRIBUTE"
 JVM_GROUP = 'io.github.steveoberst'
 
@@ -36,10 +38,11 @@ def ivy_descriptor(module: str, version: str) -> bytes:
     root = ET.Element('ivy-module', {'version': '2.0', 'xmlns:m': 'http://ant.apache.org/ivy/maven'})
     ET.SubElement(root, 'info', {'organisation': JVM_GROUP, 'module': module, 'revision': version})
     configurations = ET.SubElement(root, 'configurations')
-    for configuration in ('default', 'sources', 'javadoc'):
+    classifiers = ('sources', 'javadoc', 'compact') if module == 'cryptseal' else ('sources', 'javadoc')
+    for configuration in ('default', *classifiers):
         ET.SubElement(configurations, 'conf', {'name': configuration, 'visibility': 'public'})
     publications = ET.SubElement(root, 'publications')
-    for classifier in ('', 'sources', 'javadoc'):
+    for classifier in ('', *classifiers):
         attributes = {'name': module, 'type': 'jar', 'ext': 'jar', 'conf': classifier or 'default'}
         if classifier: attributes['m:classifier'] = classifier
         ET.SubElement(publications, 'artifact', attributes)
@@ -55,7 +58,8 @@ def ivy_descriptor(module: str, version: str) -> bytes:
 def jvm_asset_names(version: str) -> set[str]:
     return {f'{module}-{version}{suffix}.jar' for module in ('cryptseal','cryptseal-jna')
             for suffix in ('','-sources','-javadoc')} | {
-                f'{module}-{version}.ivy.xml' for module in ('cryptseal','cryptseal-jna')}
+                f'{module}-{version}.ivy.xml' for module in ('cryptseal','cryptseal-jna')} | {
+                f'cryptseal-{version}-compact.jar'}
 
 
 def check_jvm_modules(directory: Path, version: str) -> None:
@@ -73,6 +77,33 @@ def check_jvm_modules(directory: Path, version: str) -> None:
             if module == 'cryptseal-jna' and any(n.startswith(prefix) and not n.startswith(prefix+'jna/')
                                                and n.endswith('.class') for n in names):
                 fail('JNA module must not duplicate the public JVM SDK')
+    check_compact_sdk(directory, version)
+
+
+def check_compact_sdk(directory: Path, version: str) -> None:
+    with zipfile.ZipFile(directory / f'cryptseal-{version}.jar') as full, \
+            zipfile.ZipFile(directory / f'cryptseal-{version}-compact.jar') as compact:
+        def sdk_files(jar):
+            return {entry.filename: jar.read(entry) for entry in jar.infolist()
+                    if not entry.is_dir() and not entry.filename.startswith('META-INF/cryptseal/')}
+
+        if sdk_files(full) != sdk_files(compact):
+            fail('Compact JAR differs from the full SDK outside native resources')
+        required = {f'META-INF/cryptseal/{platform}/{file}' for platform, file in JNI_LIBRARIES.items()}
+        resources = {entry.filename for entry in compact.infolist()
+                     if not entry.is_dir() and entry.filename.startswith('META-INF/cryptseal/')}
+        if not required <= resources:
+            fail('Compact JAR is missing a platform JNI library')
+        for path in resources - required - {'META-INF/cryptseal/version.txt'}:
+            platform, _, file = path.removeprefix('META-INF/cryptseal/').partition('/')
+            if platform in JNI_LIBRARIES and (file == 'dependencies.txt' or
+                    platform == 'linux-x86_64' and re.fullmatch(r'libcrypto\.so\.\d+', file)):
+                continue
+            fail(f'Unexpected compact JAR native resource: {path}')
+        version_file = 'META-INF/cryptseal/version.txt'
+        if version_file not in resources or version_file not in full.namelist() or (
+                compact.read(version_file) != full.read(version_file)):
+            fail('Compact JAR has a different SDK version resource')
 
 
 def fail(message: str) -> "NoReturn":
@@ -309,6 +340,8 @@ def package_jvm(args: argparse.Namespace) -> None:
         for module, directory in (("cryptseal", args.jar_dir), ("cryptseal-jna", args.jna_jar_dir))
         for suffix in ("", "-sources", "-javadoc")
     }
+    compact = f"cryptseal-{version}-compact.jar"
+    inputs[compact] = Path(args.jar_dir) / compact
     if any(not path.is_file() for path in inputs.values()):
         fail("JVM packaging input is missing a required SDK or JNA JAR")
     output.mkdir(parents=True, exist_ok=True)
@@ -320,6 +353,7 @@ def package_jvm(args: argparse.Namespace) -> None:
     check_jvm_modules(output, version)
     sdk = output / f"cryptseal-{version}.jar"
     print(f"JVM SDK JAR: {sdk.stat().st_size:,} bytes")
+    print(f"Compact JVM SDK JAR: {(output / compact).stat().st_size:,} bytes")
     with zipfile.ZipFile(sdk) as archive:
         for platform in sorted(PLATFORMS):
             prefix = f"META-INF/cryptseal/{platform}/"

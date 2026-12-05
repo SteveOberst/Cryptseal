@@ -267,6 +267,20 @@ jobs:
           python tests/run_macos_simulated.py "${args[@]}" --jna-classpath "$(cat jvm/jna/build/runtime-classpath.txt)"
       - name: Package the tested platform SDKs
         run: python tools/package_release.py --platform "${{ matrix.native }}" --native-dir build/installed --wheel-dir dist --output build/packages --commit "$GITHUB_SHA"
+      - name: Build and verify compact JNI natives
+        run: |
+          cmake -S . -B build/compact-native -DCMAKE_BUILD_TYPE=Release -DCRYPTSEAL_BUILD_JVM=ON -DCRYPTSEAL_WITH_FIDO2=OFF -DBUILD_TESTING=OFF
+          cmake --build build/compact-native --config Release --parallel
+          cmake --install build/compact-native --config Release --component jvm --prefix build/jvm-compact-natives
+          bash jvm/gradlew -p jvm --no-daemon compactJar
+          version=$(tr -d '\r\n' < version.txt)
+          java -Xcheck:jni -Dcryptseal.binding=jni -cp "jvm/build/libs/cryptseal-$version-compact.jar" tests/jvm/Smoke.java
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python tools/check_linux_elf.py --max-glibc 2.35 --include-system-dependencies build/jvm-compact-natives
+          fi
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            python tests/macos_packages.py build/jvm-compact-natives/META-INF/cryptseal/macos-aarch64
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -282,6 +296,11 @@ jobs:
         with:
           name: jni-${{ matrix.native }}
           path: build/jvm-natives/META-INF
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compact-jni-${{ matrix.native }}
+          path: build/jvm-compact-natives/META-INF
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -309,6 +328,11 @@ jobs:
         with:
           pattern: jni-*
           path: build/jvm-natives/META-INF
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: compact-jni-*
+          path: build/jvm-compact-natives/META-INF
           merge-multiple: true
       - name: Assemble separate SDK and JNA release artifacts
         run: |

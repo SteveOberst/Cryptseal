@@ -295,6 +295,15 @@ Encryption authenticates records; it does not prevent deletion or replay of an
 older valid ciphertext. Application versioning or another trusted state source
 must address rollback if your threat model requires it.
 
+## Stored format compatibility
+
+Credential references and ciphertext envelopes have their own format versions.
+The C ABI version describes compatibility between a language binding and its
+native library. Treat readability of stored records as a separate upgrade check.
+Use the target SDK with the original credential, policy, and associated data to
+verify an existing record before replacing the deployed SDK. For the procedure,
+see [Restart and decrypt](guides/key-lifecycle.md#restart-and-decrypt).
+
 ## Memory and diagnostics
 
 Cryptseal owns its internal handling of plaintext and key material.
