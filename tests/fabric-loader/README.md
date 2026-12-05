@@ -2,12 +2,13 @@
 
 This test checks that Fabric Loader's Knot class loader can load the Cryptseal
 SDK and read its packaged native resource. It doesn't start Minecraft or fetch
-game files. The test uses Fabric Loader 0.16.10 and creates a Fabric mod JAR
-with the SDK under `META-INF/jars/cryptseal-sdk.jar`. It extracts that nested
-JAR and adds it to Fabric's Knot class loader. The SDK copy replaces native
-entries with a small invalid fixture. The expected load error proves that Knot
-can read resources from the nested SDK JAR and that the SDK reports the link
-failure.
+game files. The test uses Fabric Loader 0.16.10's actual `ModDiscoverer` and
+`KnotClassLoader`. A fake game provider supplies a game directory without
+launching Minecraft. The fixture creates a Fabric mod JAR with the SDK under
+`META-INF/jars/cryptseal-sdk.jar`; `ModDiscoverer` discovers and extracts that
+nested mod. The SDK copy replaces native entries with a small invalid fixture.
+The expected load error proves that Knot can read resources from the extracted
+nested SDK JAR and that the SDK reports the link failure.
 
 Run the test from the repository root after building the JVM JAR:
 

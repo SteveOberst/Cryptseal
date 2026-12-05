@@ -3,11 +3,23 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 
-/** Exercises Fabric Loader's KnotClassLoader without starting or downloading Minecraft. */
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.impl.FabricLoaderImpl;
+import net.fabricmc.loader.impl.discovery.DirectoryModCandidateFinder;
+import net.fabricmc.loader.impl.discovery.ModCandidateImpl;
+import net.fabricmc.loader.impl.discovery.ModDiscoverer;
+import net.fabricmc.loader.impl.game.GameProvider;
+import net.fabricmc.loader.impl.launch.knot.Knot;
+import net.fabricmc.loader.impl.metadata.DependencyOverrides;
+import net.fabricmc.loader.impl.metadata.VersionOverrides;
+
+/** Exercises Fabric Loader's nested mod discovery and KnotClassLoader without Minecraft. */
 public final class FabricResourceSmoke {
     private static final byte[] INVALID_NATIVE = {0x43, 0x53, 0x54, 0x45, 0x53, 0x54};
 
@@ -26,9 +38,33 @@ public final class FabricResourceSmoke {
         Path sdkFixture = Files.createTempFile("cryptseal-fabric-sdk-", ".jar");
         addResource(Path.of(args[0]), sdkFixture, resource);
         Path mod = Files.createTempFile("cryptseal-fabric-mod-", ".jar");
-        Path nestedSdk = Files.createTempFile("cryptseal-fabric-nested-sdk-", ".jar");
         writeModJar(sdkFixture, mod);
-        extractNestedSdk(mod, nestedSdk);
+
+        Path gameDir = Files.createTempDirectory("cryptseal-fabric-game-");
+        new Knot(EnvType.CLIENT);
+        GameProvider provider = (GameProvider) java.lang.reflect.Proxy.newProxyInstance(
+                GameProvider.class.getClassLoader(), new Class<?>[] {GameProvider.class},
+                (proxy, method, values) -> switch (method.getName()) {
+                    case "getLaunchDirectory" -> gameDir;
+                    case "getBuiltinMods" -> List.of();
+                    case "toString" -> "Cryptseal Fabric smoke provider";
+                    default -> defaultValue(method.getReturnType());
+                });
+        FabricLoaderImpl loader = FabricLoaderImpl.INSTANCE;
+        loader.setGameProvider(provider);
+        Path mods = gameDir.resolve("mods");
+        Files.createDirectories(mods);
+        Files.copy(mod, mods.resolve("cryptseal-smoke.jar"));
+        ModDiscoverer discoverer = new ModDiscoverer(new VersionOverrides(),
+                new DependencyOverrides(gameDir.resolve("config")));
+        discoverer.addCandidateFinder(new DirectoryModCandidateFinder(mods, false));
+        var candidates = discoverer.discoverMods(loader, new HashMap<>());
+        ModCandidateImpl root = candidates.stream().filter(candidate -> candidate.getId().equals("cryptseal_smoke"))
+                .findFirst().orElseThrow(() -> new AssertionError("Fabric did not discover the outer mod"));
+        ModCandidateImpl nested = root.getNestedMods().stream()
+                .filter(candidate -> candidate.getId().equals("cryptseal_sdk"))
+                .findFirst().orElseThrow(() -> new AssertionError("Fabric did not discover the nested SDK mod"));
+        Path nestedSdk = nested.copyToDir(Files.createTempDirectory("cryptseal-fabric-nested-"), true);
 
         Class<?> envType = Class.forName("net.fabricmc.api.EnvType");
         @SuppressWarnings({"rawtypes", "unchecked"})
@@ -62,8 +98,8 @@ public final class FabricResourceSmoke {
             if (!java.util.Arrays.equals(Files.readAllBytes(extracted), INVALID_NATIVE))
                 throw new AssertionError("Extracted resource bytes did not match the Fabric fixture");
         }
-        System.out.println("PASS: Fabric " + net.fabricmc.loader.impl.FabricLoaderImpl.VERSION
-                + " KnotClassLoader loaded SDK classes, read the native resource, and extracted it");
+        System.out.println("PASS: Fabric " + FabricLoaderImpl.VERSION
+                + " ModDiscoverer found the nested SDK; KnotClassLoader loaded it and extracted its native resource");
     }
 
     private static void addResource(Path source, Path target, String resource) throws Exception {
@@ -82,6 +118,10 @@ public final class FabricResourceSmoke {
             output.putNextEntry(new JarEntry(resource));
             output.write(INVALID_NATIVE);
             output.closeEntry();
+            output.putNextEntry(new JarEntry("fabric.mod.json"));
+            output.write(("{\"schemaVersion\":1,\"id\":\"cryptseal_sdk\",\"version\":\"0.1.0\","
+                    + "\"environment\":\"*\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
         }
     }
 
@@ -98,13 +138,15 @@ public final class FabricResourceSmoke {
         }
     }
 
-    private static void extractNestedSdk(Path mod, Path sdk) throws Exception {
-        try (JarFile input = new JarFile(mod.toFile())) {
-            var entry = input.getJarEntry("META-INF/jars/cryptseal-sdk.jar");
-            if (entry == null) throw new AssertionError("Fabric Jar-in-Jar SDK entry is missing");
-            try (InputStream stream = input.getInputStream(entry)) {
-                Files.copy(stream, sdk, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
-        }
+    private static Object defaultValue(Class<?> type) {
+        if (type == boolean.class) return false;
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0f;
+        if (type == double.class) return 0d;
+        if (type == char.class) return '\0';
+        return null;
     }
 }
