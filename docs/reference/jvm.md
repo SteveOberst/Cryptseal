@@ -179,6 +179,12 @@ Set `cryptseal.native.platform` to override the resource platform identifier,
 SDK version and `java.io.tmpdir`. Each load uses a unique instance directory
 below `cryptseal/<version>/<platform>`.
 
+On Windows, the loader locks a marker file in each instance directory while it
+uses the native files. On a later load it removes marked directories from
+JVMs that have exited, including older SDK versions in the same extraction
+root. You can remove unmarked directories from older releases after their
+JVMs have exited.
+
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid
 authenticator PINs throw `IllegalArgumentException`. Operations on one key are
