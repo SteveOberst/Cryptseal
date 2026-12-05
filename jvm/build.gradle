@@ -13,6 +13,8 @@ java {
 
 def nativeDir = providers.gradleProperty('cryptsealNativeDir')
         .map { file(it) }.orElse(file('../build/jvm-natives'))
+def compactNativeDir = providers.gradleProperty('cryptsealCompactNativeDir')
+        .map { file(it) }.orElse(file('../build/jvm-compact-natives'))
 def generatedSdk = layout.buildDirectory.dir('generated/sdk')
 
 sourceSets.main.resources.srcDir(nativeDir)
@@ -31,6 +33,14 @@ tasks.withType(Jar).configureEach {
 
 tasks.named('processResources') {
     from('../version.txt') { into 'META-INF/cryptseal' }
+}
+
+tasks.register('compactJar', Jar) {
+    archiveClassifier = 'compact'
+    dependsOn tasks.named('compileJava')
+    from(sourceSets.main.output.classesDirs)
+    from('../version.txt') { into 'META-INF/cryptseal' }
+    from(compactNativeDir)
 }
 
 tasks.named('sourcesJar') {
@@ -63,7 +73,7 @@ tasks.register('verifyDistributionNatives') {
 }
 
 tasks.register('releaseJars') {
-    dependsOn tasks.named('verifyDistributionNatives'), tasks.named('assemble')
+    dependsOn tasks.named('verifyDistributionNatives'), tasks.named('assemble'), tasks.named('compactJar')
 }
 
 tasks.named('assemble') { dependsOn ':jna:assemble' }

@@ -45,6 +45,7 @@ class ReleasePackageTests(unittest.TestCase):
         for module in ("cryptseal", "cryptseal-jna"):
             for kind in ("", "-sources", "-javadoc"):
                 self.archive(jvm / f"{module}-0.1.0{kind}.jar", "sdk/Class.class", b"jar " + module.encode() + kind.encode())
+        self.add_compact_sdk(jvm, b"jar cryptseal")
         for module in ('cryptseal', 'cryptseal-jna'):
             (jvm/f'{module}-0.1.0.ivy.xml').write_bytes(release.ivy_descriptor(module, '0.1.0'))
         (jvm / "metadata.json").write_text(json.dumps({"version": "0.1.0", "platform": "jvm", "commit": self.commit}))
@@ -58,6 +59,17 @@ class ReleasePackageTests(unittest.TestCase):
     def archive(path, name, data):
         with zipfile.ZipFile(path, 'w') as archive:
             archive.writestr(name, data)
+
+    @staticmethod
+    def add_compact_sdk(folder, compiled_class):
+        version_file = 'META-INF/cryptseal/version.txt'
+        with zipfile.ZipFile(folder / 'cryptseal-0.1.0.jar', 'a') as full:
+            full.writestr(version_file, b'0.1.0\n')
+        with zipfile.ZipFile(folder / 'cryptseal-0.1.0-compact.jar', 'w') as compact:
+            compact.writestr('sdk/Class.class', compiled_class)
+            compact.writestr(version_file, b'0.1.0\n')
+            for platform, filename in release.JNI_LIBRARIES.items():
+                compact.writestr(f'META-INF/cryptseal/{platform}/{filename}', b'JNI library')
 
     @staticmethod
     def write_sums(folder):
@@ -102,6 +114,14 @@ class ReleasePackageTests(unittest.TestCase):
         (folder / "metadata.json").write_text(json.dumps({"version": "0.1.0", "platform": "jvm", "commit": "b" * 40}))
         self.write_sums(folder)
         with self.assertRaisesRegex(ValueError, "JVM metadata mismatch"):
+            self.collect()
+
+    def test_rejects_external_backend_runtime_in_compact_jar(self):
+        folder = self.source / 'jvm-distribution'
+        with zipfile.ZipFile(folder / 'cryptseal-0.1.0-compact.jar', 'a') as compact:
+            compact.writestr('META-INF/cryptseal/windows-x86_64/fido2.dll', b'external backend')
+        self.write_sums(folder)
+        with self.assertRaisesRegex(ValueError, 'Unexpected compact JAR native resource'):
             self.collect()
 
     def test_rejects_unchecked_stale_file(self):
@@ -214,10 +234,11 @@ class ReleasePackageTests(unittest.TestCase):
         for module, folder in (("cryptseal", source), ("cryptseal-jna", jna)):
             for suffix in ("", "-sources", "-javadoc"):
                 self.archive(folder / f"{module}-0.1.0{suffix}.jar", "sdk/Class.class", b"jar")
+        self.add_compact_sdk(source, b"jar")
         args = type("Args", (), {"jar_dir": str(source), "jna_jar_dir": str(jna), "output": str(output), "commit": self.commit})()
         release.package_jvm(args)
         self.assertEqual(json.loads((output / "metadata.json").read_text()), {"version": "0.1.0", "platform": "jvm", "commit": self.commit})
-        self.assertEqual(len(release.check_sums(output)), 9)
+        self.assertEqual(len(release.check_sums(output)), 10)
 
     def test_ivy_keeps_the_sdk_and_jna_dependencies_separate(self):
         import xml.etree.ElementTree as ET

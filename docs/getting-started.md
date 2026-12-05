@@ -85,6 +85,22 @@ x64, Linux ARM64, and Windows ARM64 it reports an unsupported target when run
 on a JVM of that architecture. Call `Cryptseal.loadStatus()` to check loading
 before offering a vault mode. See the [JVM reference](reference/jvm.md#exceptions-and-transport-internals).
 
+### Embed the compact JNI SDK
+
+If your application uses only system providers, select the `compact` classifier
+or run the Gradle example with `-PcryptsealCompact=true`. This JAR contains the
+same Java and Kotlin API and the built-in Windows, Linux, and macOS (preview)
+providers. It omits the external FIDO2 backend and its native dependencies.
+
+```kotlin
+dependencies {
+    implementation("io.github.steveoberst:cryptseal:@CRYPTSEAL_VERSION@:compact")
+}
+```
+
+Include one SDK JAR in the application. Use the full SDK for external FIDO2
+credentials or when resolving the `cryptseal-jna` dependency.
+
 ### Select JNA or JNI
 
 To use JNA, add the separate module instead of the base dependency:

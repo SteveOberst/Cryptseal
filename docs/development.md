@@ -359,8 +359,14 @@ production storage adapter through tpm2-tss.
 
 ## Package a distribution
 
-The CI definition builds Windows x64, macOS ARM64, and Linux x64. It defines
-native tests, wheels, JNI/JNA checks, generated-layout checks, and macOS package
+The CI definition builds Windows x64, macOS ARM64, and Linux x64. It also builds
+a second JNI library for each platform with `CRYPTSEAL_WITH_FIDO2=OFF` and tests
+it before assembling the compact SDK JAR. To produce a local compact JAR, stage
+that native build's `jvm` install component in `build/jvm-compact-natives` and
+run `bash jvm/gradlew -p jvm compactJar`. The release package checks all three
+platforms and the identity of the SDK classes in both JARs.
+
+CI runs native tests, builds wheels, and runs JNI/JNA, generated-layout, and macOS package
 audits. Workflow execution is separate from defining these checks. A focused
 manual run can select one platform; only `all` assembles the combined release
 distribution.
