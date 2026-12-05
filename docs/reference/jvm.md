@@ -175,9 +175,20 @@ even after a load failure.
 
 Set `cryptseal.native.platform` to override the resource platform identifier,
 `cryptseal.native.version` to override the extraction version directory, and
-`cryptseal.native.dir` to choose the extraction root. Defaults use the packaged
-SDK version and `java.io.tmpdir`. Each load uses a unique instance directory
-below `cryptseal/<version>/<platform>`.
+`cryptseal.native.dir` to choose the parent of the extraction tree. The defaults
+are the detected platform, the packaged SDK version, and `java.io.tmpdir`.
+Cryptseal creates an `instance-*` directory for each load under
+`cryptseal/VERSION/PLATFORM` in that parent.
+
+On Windows, JNI and JNA use the same cleanup mechanism. When Cryptseal loads
+its packaged library, it attempts to remove unused instance directories for
+the same platform in the same extraction tree, including under other SDK
+versions. Active JVMs hold a lock on `.cryptseal-lease`. If Windows still holds
+a file open, Cryptseal can retry cleanup on a later load.
+
+If you upgraded from a release that didn't write `.cryptseal-lease`, exit the
+JVMs that use those files before manually removing their unmarked `instance-*`
+directories from the extraction tree.
 
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid

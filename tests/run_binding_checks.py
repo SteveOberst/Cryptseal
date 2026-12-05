@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import zipfile
 
 
@@ -15,6 +17,42 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*args, env=None):
     subprocess.run(args, cwd=ROOT, env=env, check=True)
+
+
+def check_windows_extraction(java, java_options, classpath, work):
+    with tempfile.TemporaryDirectory(prefix="native-cleanup-", dir=work) as temporary:
+        root = Path(temporary).resolve()
+        platform = root / "cryptseal/old/windows-x86_64"
+        stale = platform / "instance-stale"
+        stale.mkdir(parents=True)
+        (stale / ".cryptseal-lease").write_bytes(b"\x01")
+        (stale / "old.dll").touch()
+        legacy = platform / "instance-legacy"
+        legacy.mkdir()
+        (legacy / "cryptseal.dll").touch()
+        work_file = root / "ready"
+        command = [java, *java_options, f"-Dcryptseal.native.dir={root}",
+                   "-cp", classpath, "tests/jvm/NativeExtraction.java"]
+        with subprocess.Popen([*command, str(work_file)], cwd=ROOT, stdin=subprocess.PIPE) as active:
+            try:
+                deadline = time.monotonic() + 30
+                while not work_file.exists():
+                    if active.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError("The first JVM did not load Cryptseal")
+                    time.sleep(0.05)
+                assert not stale.exists() and (legacy / "cryptseal.dll").exists()
+                live, = root.glob("cryptseal/*/windows-x86_64/instance-*/.cryptseal-lease")
+                run(*command)
+                assert live.is_file() and (live.parent / "cryptseal.dll").is_file()
+                assert len(list(root.glob("cryptseal/*/windows-x86_64/instance-*/.cryptseal-lease"))) == 2
+            finally:
+                if active.poll() is None:
+                    active.kill()
+                active.wait(timeout=15)
+        run(*command)
+        assert not live.exists() and (legacy / "cryptseal.dll").exists()
+        assert len(list(root.glob("cryptseal/*/windows-x86_64/instance-*/.cryptseal-lease"))) == 1
+    print("Windows native cleanup passed across parallel and terminated JVMs")
 
 
 def main():
@@ -57,6 +95,8 @@ def main():
                CRYPTSEAL_TEST_FIXTURE="0")
     run(java, *java_options, "-cp", classpath, "tests/jvm/Smoke.java")
     args.work.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        check_windows_extraction(java, java_options, classpath, args.work.resolve())
     stripped = args.work.resolve() / "cryptseal-no-natives.jar"
     with zipfile.ZipFile(jar) as source, zipfile.ZipFile(stripped, "w") as target:
         for entry in source.infolist():
