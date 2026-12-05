@@ -54,10 +54,11 @@ These static methods don't request authentication UI:
 | `KeyProvider::system()` | Default system provider; doesn't establish availability. |
 | `KeyProvider::discover()` | `std::vector<KeyProvider>` containing the system selection and discovered authenticators. |
 
-On Windows, a storage policy requiring `HARDWARE_BACKED` or `DEVICE_BOUND`
-selects `WINDOWS_HELLO_TPM`. Probe each provider for the intended operation and
-policy. An unavailable report is a successful query and carries a reason.
-Discovery failures throw.
+On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment. When a
+policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. Probe each provider for the intended operation and policy.
+An unavailable report is a successful query and carries a reason. Discovery
+failures throw.
 
 ## Create and open keys
 

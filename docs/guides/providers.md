@@ -8,9 +8,11 @@ extends the persistent vault example; it doesn't change your security policy.
 ## Before you begin
 
 Complete [Setup](../getting-started.md) and
-[Save and reopen secrets](key-lifecycle.md). Omitting the provider uses system
-authentication: Windows Hello or macOS Secure Enclave (preview). Linux has no
-built-in Cryptseal backend; its system-provider probe returns `UNSUPPORTED`.
+[Save and reopen secrets](key-lifecycle.md). Omitting the provider selects the
+system provider. For interactive storage it uses Windows Hello or macOS Secure
+Enclave (preview). On Linux, select an external FIDO2 authenticator for
+interactive storage. On supported Linux devices, the system provider can also
+use [silent TPM storage](../capabilities.md#silent-storage).
 
 For a FIDO2 authenticator, build with libfido2 enabled. The authenticator needs
 `hmac-secret` and either a configured PIN or enrolled built-in user verification

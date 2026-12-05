@@ -44,10 +44,9 @@ to satisfy a requirement.
 
 `SecureKey.probe(policy)` / C++ `SecureKey::probe(policy)` checks the built-in
 encryption backend without authentication UI. Pass the same policy as enrollment;
-in C use `cs_probe_for_policy`. On Windows, hardware or device
-requirements select the combined Hello/TPM storage path. Its preflight can be
-`CANDIDATE` while key-specific bits remain unknown: that means prerequisites
-are present and enrollment can assess them, not that a key is already verified.
+in C use `cs_probe_for_policy`. Preflight can return `CANDIDATE` while
+key-specific bits remain unknown. Enrollment and open assess those properties
+on the actual key.
 `SigningKey.probe()` / C++ `SigningKey::probe()` check signing
 independently. General-purpose signing is unavailable on the external FIDO2
 backend and the Linux built-in backend. External-device discovery and probing
@@ -209,10 +208,11 @@ by the TPM. This default mechanism doesn't establish `HARDWARE_BACKED` or
 rejects it even when a TPM is present. `FRESH_USER_VERIFICATION` remains a
 separate, unestablished property beyond the native policy.
 
-For new storage, requiring `HARDWARE_BACKED` or `DEVICE_BOUND` selects
-`WINDOWS_HELLO_TPM`. It needs TPM 2 and the Microsoft Platform Crypto Provider
-in addition to Hello. It creates a separate, persistent RSA decryption key
-with no custom PIN, verifies its identity and policy, and tests its private
+For new storage, Windows first checks `SILENT_OPERATIONS`, which selects
+`WINDOWS_TPM`. When a policy omits that bit, requiring `HARDWARE_BACKED` or
+`DEVICE_BOUND` selects `WINDOWS_HELLO_TPM`. This mechanism uses TPM 2 and the
+Microsoft Platform Crypto Provider alongside Hello. It creates a persistent RSA
+decryption key with no custom PIN, verifies its identity and policy, and tests its private
 operation. Only after successful pair assessment does it enforce hardware and
 device binding. `NON_EXPORTABLE_KEY` additionally requires the checked Hello
 key's export policy. Failure never retries the default Hello-only path.
@@ -304,7 +304,9 @@ Implementation and observed device behavior have different scopes:
 | Area | Evidence in this development checkout |
 | --- | --- |
 | Windows 11 x64 | Real default Hello storage and independent signing passed through Python, JNI, and JNA. Combined Hello/TPM storage passed strict enrollment and persisted JSON decryption through Python, JNI, JNA, and an independently built C++ consumer, plus altered data, cancellation, and cleanup with either key half missing. An old Hello-only record remained readable and rejected stronger requirements. The native PCP profile passed separate-process private OAEP operation and exact-identity checks. A strict Hello/TPM record created before a Windows restart decrypted successfully after the restart using the Windows release wheel. |
-| Linux x64 | Ubuntu 24.04 WSL native builds, Python wheels, JNI/JNA loading, and simulated-backend round trips passed locally. The virtual CTAP integration also exercises the production FIDO2 storage path with real libfido2. |
+| Silent Windows TPM | JNI enrolled two real TPM keys with the same label, opened both in a second JVM, and verified credential deletion. |
+| Linux x64 | Ubuntu 24.04 WSL native builds, Python wheels, JNI/JNA loading, and simulated-backend round trips passed locally. The tpm2-tss integration recovered a protected key on its original swtpm instance and rejected the same reference on a second instance. |
+| Fabric Loader | Fabric Loader discovered a nested SDK JAR and loaded its packaged JNI library through Knot. The harness runs without launching Minecraft. |
 | JNA on Windows and Linux | Generated ABI layout, transport selection, JNI-free native loading, and simulated-backend checks passed locally. Real Windows Hello decryption and signing also passed through JNA. |
 | Signing and offline verification | Real Windows Hello signatures passed cross-language verification through Python, JNI, and JNA; changed messages and signatures were rejected. Native fixtures and OpenSSL-generated RSA/P-256 vectors passed on Windows and Linux. |
 | macOS ARM64 (preview) | macOS 15 ARM64 CI passed native Swift tests, software cryptography, simulated Secure Enclave/LocalAuthentication APIs beneath the complete production backend, JNI/JNA and language examples, plus native/JVM/wheel package audits. Simulated capability reports exercise policy behavior; they aren't hardware evidence. |

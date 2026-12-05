@@ -6,10 +6,11 @@ title: Introduction
 
 ![Cryptseal: Windows Hello, Secure Enclave, and FIDO2](/brand/cryptseal-banner.png)
 
-Cryptseal encrypts private data for desktop applications and uses Windows Hello,
-Touch ID, or an external FIDO2 authenticator to unlock it. Call the library from
-Python, Java, Kotlin, or C++. Your application controls its UI and stores the
-encrypted records.
+Cryptseal protects private data for desktop applications. Choose silent
+device-bound storage or unlock with native verification through Windows Hello,
+Touch ID, or an external FIDO2 authenticator. Call the library from Python,
+Java, Kotlin, or C++. Your application controls its UI and stores the encrypted
+records.
 
 Use the language APIs for owned keys, byte buffers, and typed reports. The
 [C ABI](reference/c.md) is available for C applications and binding authors.
@@ -35,6 +36,7 @@ Choose a starting point for your application:
 | Task | Start here |
 | --- | --- |
 | Encrypt and decrypt a record | [Protect application data](usage.md) |
+| Unlock a device-bound record at startup | [Unlock a device-bound vault at startup](guides/choose-policy.md#unlock-a-device-bound-vault-at-startup) |
 | Sign a message and verify it elsewhere | [Signing](features/signing.md) |
 | Check whether a device meets your policy | [Capabilities and policy](capabilities.md) |
 | Explore the supported workflows | [Features](features/index.md) |
@@ -45,9 +47,9 @@ Cryptseal implements these platform mechanisms:
 
 | Platform | Data protection | Message signing |
 | --- | --- | --- |
-| Windows | Windows Hello; Hello plus TPM for hardware-backed or device-bound policies | Windows Hello |
-| macOS (preview) | Secure Enclave with Touch ID | Secure Enclave with Touch ID |
-| Linux | External FIDO2 authenticator | No built-in signing backend |
+| Windows | Windows Hello, Hello plus TPM, or silent TPM storage | Windows Hello |
+| macOS (preview) | Secure Enclave with Touch ID or silent Secure Enclave storage | Secure Enclave with Touch ID |
+| Linux | External FIDO2 authenticator or silent TPM storage through tpm2-tss | No built-in signing backend |
 
 External FIDO2 data protection is also available on Windows and macOS with a
 libfido2-enabled build. Offline signature verification needs no authenticator.

@@ -55,9 +55,10 @@ Reports don't change native policy or refresh after authentication.
 See [Platform capabilities](../capabilities.md).
 
 `Capabilities.Backend` and `Capabilities.Availability` contain the shared
-values. On Windows, storage policies requiring `HARDWARE_BACKED` or
-`DEVICE_BOUND` select `WINDOWS_HELLO_TPM`. `Status.code()` returns the numeric
-status; `Status.UNKNOWN` represents an unrecognized native code.
+values. On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment.
+When a policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. `Status.code()` returns the numeric status.
+`Status.UNKNOWN` represents an unrecognized native code.
 
 ## Key lifecycle
 

@@ -32,10 +32,9 @@ the concrete key. Pass the same policy to create or open.
 Reports don't change native policy or refresh after authentication. See
 [Platform capabilities](../capabilities.md).
 
-On Windows, storage policies requiring `HARDWARE_BACKED` or `DEVICE_BOUND`
-select `WINDOWS_HELLO_TPM`. Opening follows the backend in the saved reference
-and doesn't upgrade an existing key. Reported-only properties don't satisfy
-requirements.
+On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment. When a
+policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. Opening a saved reference uses its recorded backend.
 
 ## Key lifecycle
 

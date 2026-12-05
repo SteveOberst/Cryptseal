@@ -135,10 +135,11 @@ owning application APIs:
 :::
 
 Expect an availability assessment and capability evidence, plus provider choices
-(transport paths in C). `CANDIDATE` means enrollment can be attempted;
-authentication or key-specific checks can still reject it. On Linux, the built-in backend reports
-`UNSUPPORTED`; [select a compatible authenticator](guides/providers.md).
-The macOS built-in path needs Secure Enclave and enrolled Touch ID.
+(transport paths in C). `CANDIDATE` means you can attempt enrollment. The native
+provider still checks authentication and key-specific properties. On Linux, the
+default policy reports `UNSUPPORTED`. Select a [FIDO2 provider](guides/providers.md)
+for interactive storage or probe with a [silent TPM policy](capabilities.md#silent-storage).
+The macOS default policy needs Secure Enclave and enrolled Touch ID.
 
 Confirm that the SDK loads and the probe returns a report before adding
 enrollment UI. Continue with [Protect application data](usage.md) or

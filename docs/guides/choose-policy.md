@@ -55,10 +55,9 @@ See [Save and reopen secrets](key-lifecycle.md) for a complete storage flow.
 
 The software fixture reports this composite policy as unavailable because it
 cannot assess the strict requirements; each example prints the report and exits
-successfully without creating a key. On Windows, a policy requiring
-`HARDWARE_BACKED` or `DEVICE_BOUND` selects the Windows Hello plus TPM backend
-(backend value 5). Policies without those requirements continue to select the
-default Windows Hello backend (value 4). `CANDIDATE` allows enrollment-time
+successfully without creating a key. On Windows, this example's policy selects
+the Windows Hello plus TPM backend because it requires hardware and device
+binding alongside user verification. `CANDIDATE` allows enrollment-time
 assessment; it does not prove that the resulting key satisfies the policy.
 Inspect the key-specific report after creation. If creation returns
 `SECURITY_POLICY`, keep the requested policy and don't silently weaken it.

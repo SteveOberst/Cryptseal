@@ -30,12 +30,17 @@ See [Linux glibc compatibility](guides/linux-glibc-compatibility.md) for the
 release build baseline and ELF audit. To test device-bound storage against an
 installed SDK, use the [JVM hardware acceptance flow](guides/hardware-acceptance.md).
 
-On Ubuntu, install the native dependencies used by CI:
+On Ubuntu, install the base native build dependencies.
 
 ```shell
 sudo apt-get update
-sudo apt-get install libfido2-dev libssl-dev pkg-config ninja-build patchelf clang
+sudo apt-get install libssl-dev pkg-config ninja-build patchelf clang
 ```
+
+For Linux TPM storage, install `libtss2-dev`. Install `swtpm` to run the TPM
+integration test. For a build with FIDO2, provide libfido2 1.14 or later. The
+[release build](guides/linux-glibc-compatibility.md) compiles its pinned libfido2
+version on Ubuntu 22.04.
 
 On macOS, install the external dependencies used by the runner definition:
 
@@ -201,6 +206,21 @@ Run the release-tooling checks independently:
 python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
+### Load the SDK through Fabric Loader
+
+After [staging and building the JVM package](#stage-and-build-packages), run the
+Fabric smoke test with the SDK JAR that contains your platform's JNI library.
+
+```shell
+version=$(tr -d '\r\n' < version.txt)
+bash jvm/gradlew -p tests/fabric-loader run \
+  "-PsdkJar=$PWD/jvm/build/libs/cryptseal-$version.jar"
+```
+
+Expect `PASS` after Fabric Loader discovers the nested SDK JAR and Cryptseal
+loads the JNI library. The harness covers nested discovery and native loading
+with a test game provider.
+
 ## Verify real authentication
 
 Use a local desktop session, disposable data, and new reference filenames.
@@ -323,6 +343,19 @@ handling, and persisted credentials across process restarts. It doesn't establis
 USB/HID compatibility, physical user interaction, or hardware isolation.
 The Linux CI definition runs the same harness with its pinned Rust toolchain
 and uploads the result log. Its software credential state isn't a CI artifact.
+
+### Test Linux TPM storage with swtpm
+
+With `libtss2-dev` and `swtpm` installed, build the `desktop` preset and run the
+Linux TPM test.
+
+```shell
+ctest --preset desktop -R '^cryptseal\.linux-tpm-integration$' --no-tests=error
+```
+
+The test enrolls on one simulated TPM and verifies that a second instance
+rejects the saved reference. It uses temporary simulator state and checks the
+production storage adapter through tpm2-tss.
 
 ## Package a distribution
 

@@ -113,9 +113,10 @@ obtained; its `reason` can still describe a device failure. Null required
 pointers return `CS_INVALID_ARGUMENT`.
 
 `cs_probe_for_policy` reports the built-in path selected for `required` without
-enrollment or authentication UI. On Windows, `CS_HARDWARE_BACKED` or
-`CS_DEVICE_BOUND` selects `CS_BACKEND_WINDOWS_HELLO_TPM` (value 5); other
-requirements select `CS_BACKEND_WINDOWS_HELLO` (value 4). `CS_AVAILABILITY_CANDIDATE`
+enrollment or authentication UI. On Windows, `CS_SILENT_OPERATIONS` selects
+`CS_BACKEND_WINDOWS_TPM` (value 6). When that bit is absent, `CS_HARDWARE_BACKED`
+or `CS_DEVICE_BOUND` selects `CS_BACKEND_WINDOWS_HELLO_TPM` (value 5). The
+default is `CS_BACKEND_WINDOWS_HELLO` (value 4). `CS_AVAILABILITY_CANDIDATE`
 means the path can assess the remaining requirements during create or open.
 It does not mean that `enforced` already covers every requirement. A report
 with `CS_SECURITY_POLICY` means the path cannot meet the request. Opening a
