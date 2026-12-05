@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.0-beta.3](https://github.com/SteveOberst/Cryptseal/compare/v0.1.0-beta.2...v0.1.0-beta.3) (2026-12-05)
+
+
+### Features
+
+* **jvm:** add a compact SDK for system providers ([1a3ea61](https://github.com/SteveOberst/Cryptseal/commit/1a3ea61e9836ec934f8b9775f4446d02d7cfd7d5))
+
+
+### Bug Fixes
+
+* **jvm:** reclaim Windows native files after process exit ([593cac2](https://github.com/SteveOberst/Cryptseal/commit/593cac2a8b6bfacb37f59dbacfd269f811f31182))
+
 ## [0.1.0-beta.2](https://github.com/SteveOberst/Cryptseal/compare/v0.1.0-beta.1...v0.1.0-beta.2) (2026-12-05)
 
 
