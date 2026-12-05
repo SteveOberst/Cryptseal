@@ -54,10 +54,11 @@ These static methods don't request authentication UI:
 | `KeyProvider::system()` | Default system provider; doesn't establish availability. |
 | `KeyProvider::discover()` | `std::vector<KeyProvider>` containing the system selection and discovered authenticators. |
 
-On Windows, a storage policy requiring `HARDWARE_BACKED` or `DEVICE_BOUND`
-selects `WINDOWS_HELLO_TPM`. Probe each provider for the intended operation and
-policy. An unavailable report is a successful query and carries a reason.
-Discovery failures throw.
+On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment. When a
+policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. Probe each provider for the intended operation and policy.
+An unavailable report is a successful query and carries a reason. Discovery
+failures throw.
 
 ## Create and open keys
 
@@ -124,6 +125,15 @@ the key and reference don't retain it. System providers reject supplied PINs
 with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions::create(reason, timeout_ms, parent_window)` configures an
+optional prompt reason, deadline, and Windows foreground hint. Pass it as the
+last argument to a built-in `SecureKey::create`, `protect`, `unprotect`,
+`SigningKey::create`, or `sign` call. Keep the key and options alive until the
+call returns. `cancel()` requests cancellation from another thread. Create new
+options for each call. See [Manage native prompts](../guides/native-prompts.md).
+
 ## Use a signing key
 
 `SigningKey::algorithm()` returns `SigningAlgorithm`; `public_key()` returns
@@ -158,5 +168,5 @@ Application-owned standard containers aren't automatically wiped.
 
 ## ABI compatibility
 
-The wrapper requires ABI 4 and throws `std::runtime_error` for a mismatched
+The wrapper requires ABI 5 and throws `std::runtime_error` for a mismatched
 library. Stored-data and reference formats are versioned independently.

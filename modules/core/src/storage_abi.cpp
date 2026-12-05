@@ -2,6 +2,7 @@
 #include "storage.h"
 #include "policy.h"
 #include <cryptseal/internal/fido_backend.h>
+#include <cryptseal/internal/operation.h>
 using namespace cryptseal;
 using namespace cryptseal::abi;
 struct cs_key {
@@ -74,6 +75,16 @@ cs_status cs_key_create_named(const uint8_t *label, const size_t size, const uin
         *out = new cs_key{StorageKey::create(input(label, size, CS_MAX_LABEL), required)};
     });
 }
+cs_status cs_key_create_with_options(const uint8_t *label, const size_t size, const uint32_t required,
+                                     cs_operation *operation, cs_key **out) {
+    return boundary([&] {
+        clear(out);
+        const auto request = start(operation);
+        const OperationScope scope(&request);
+        checkpoint();
+        *out = new cs_key{StorageKey::create(input(label, size, CS_MAX_LABEL), required)};
+    });
+}
 
 cs_status cs_key_open(const uint8_t *reference, const size_t size, const uint32_t required,
                       cs_key **out) {
@@ -127,6 +138,38 @@ cs_status cs_unprotect_with_pin(const cs_key *key, const uint8_t *data, const si
                        input(pin, pin_size, CS_MAX_PIN))
             .release(out);
     });
+}
+
+namespace {
+cs_status transform(const cs_key *key, const uint8_t *data, const size_t size, const uint8_t *aad,
+                    const size_t aad_size, cs_operation *operation, cs_buffer *out, bool protect) {
+    return boundary([&] {
+        clear(out);
+        const auto& storage = state(key);
+        require(!storage.external(), CS_UNSUPPORTED);
+        const auto request = start(operation);
+        const OperationScope scope(&request);
+        checkpoint();
+        const auto payload = input(data, size, protect ? CS_MAX_PAYLOAD : CS_MAX_CIPHERTEXT);
+        const auto context = input(aad, aad_size, CS_MAX_AAD);
+        auto result = protect ? storage.protect(payload, context, {})
+                              : storage.unprotect(payload, context, {});
+        checkpoint();
+        result.release(out);
+    });
+}
+}
+
+cs_status cs_protect_with_options(const cs_key *key, const uint8_t *data, const size_t size,
+                                 const uint8_t *aad, const size_t aad_size,
+                                 cs_operation *operation, cs_buffer *out) {
+    return transform(key, data, size, aad, aad_size, operation, out, true);
+}
+
+cs_status cs_unprotect_with_options(const cs_key *key, const uint8_t *data, const size_t size,
+                                   const uint8_t *aad, const size_t aad_size,
+                                   cs_operation *operation, cs_buffer *out) {
+    return transform(key, data, size, aad, aad_size, operation, out, false);
 }
 
 cs_status cs_key_check_gate(const cs_key *key) {

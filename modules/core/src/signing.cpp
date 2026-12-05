@@ -1,5 +1,6 @@
 #include "signing.h"
 #include "policy.h"
+#include <cryptseal/internal/operation.h>
 namespace cryptseal {
 namespace {
 constexpr std::array<Byte, 4> magic{'C', 'S', 'S', 1};
@@ -21,6 +22,7 @@ SigningKeyState SigningKeyState::create(const View name, const uint32_t required
     auto report = available(required);
     const auto reference = signing_platform.create(name, report);
     try {
+        checkpoint();
         require_policy(report, required);
         require(!reference.empty() && reference.size() <= CS_MAX_REFERENCE - prefix_size,
                 CS_PLATFORM_ERROR);
@@ -32,7 +34,11 @@ SigningKeyState SigningKeyState::create(const View name, const uint32_t required
     } catch (...) {
         try {
             signing_platform.delete_key(reference);
-        } catch (const Error& error) { throw Error{CS_PLATFORM_ERROR, error.native_detail}; }
+        } catch (const Error& error) {
+            if (error.status != CS_UNSUPPORTED || current_operation == nullptr ||
+                current_operation->status() == CS_OK)
+                throw Error{CS_PLATFORM_ERROR, error.native_detail};
+        }
         catch (...) { throw Error{CS_PLATFORM_ERROR}; }
         throw;
     }

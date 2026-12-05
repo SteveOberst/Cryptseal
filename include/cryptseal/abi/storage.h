@@ -20,6 +20,8 @@ CS_API cs_status cs_key_create(uint32_t required, cs_key **out);
 /* Sets the display label with up to 64 UTF-8 bytes. An empty label uses the platform default. */
 CS_API cs_status cs_key_create_named(const uint8_t *label, size_t label_size,
                                     uint32_t required, cs_key **out);
+CS_API cs_status cs_key_create_with_options(const uint8_t *label, size_t label_size,
+                                            uint32_t required, cs_operation *operation, cs_key **out);
 /* Opens the exact opaque reference previously exported. It never creates a key. */
 CS_API cs_status cs_key_open(const uint8_t *reference, size_t size,
                              uint32_t required, cs_key **out);
@@ -36,6 +38,12 @@ CS_API cs_status cs_protect_with_pin(const cs_key *key, const uint8_t *data, siz
 CS_API cs_status cs_unprotect_with_pin(const cs_key *key, const uint8_t *data, size_t size,
                                       const uint8_t *aad, size_t aad_size,
                                       const uint8_t *pin, size_t pin_size, cs_buffer *out);
+CS_API cs_status cs_protect_with_options(const cs_key *key, const uint8_t *data, size_t size,
+                                        const uint8_t *aad, size_t aad_size,
+                                        cs_operation *operation, cs_buffer *out);
+CS_API cs_status cs_unprotect_with_options(const cs_key *key, const uint8_t *data, size_t size,
+                                          const uint8_t *aad, size_t aad_size,
+                                          cs_operation *operation, cs_buffer *out);
 /* Attempts the underlying operation with UV discouraged or UI disabled on a test challenge. */
 CS_API cs_status cs_key_check_gate(const cs_key *key);
 /* Removes the OS credential where supported. Closing releases only the local handle. */

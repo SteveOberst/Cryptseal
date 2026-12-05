@@ -1,0 +1,31 @@
+package io.github.steveoberst.cryptseal;
+
+import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.function.LongFunction;
+
+/** Controls one native call. Cancel from another thread. */
+public final class OperationOptions {
+    private static final Cleaner CLEANER = Cleaner.create();
+    static final OperationOptions DEFAULT = new OperationOptions(0);
+    private final long handle;
+
+    private OperationOptions(long handle) {
+        this.handle = handle;
+        if (handle != 0) CLEANER.register(this, () -> Bindings.api().operationClose(handle));
+    }
+
+    boolean configured() { return handle != 0; }
+
+    <T> T use(LongFunction<T> operation) {
+        try {
+            return operation.apply(handle);
+        } finally {
+            Reference.reachabilityFence(this);
+        }
+    }
+
+@METHODS@
+}

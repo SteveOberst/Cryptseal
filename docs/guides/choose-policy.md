@@ -55,10 +55,9 @@ See [Save and reopen secrets](key-lifecycle.md) for a complete storage flow.
 
 The software fixture reports this composite policy as unavailable because it
 cannot assess the strict requirements; each example prints the report and exits
-successfully without creating a key. On Windows, a policy requiring
-`HARDWARE_BACKED` or `DEVICE_BOUND` selects the Windows Hello plus TPM backend
-(backend value 5). Policies without those requirements continue to select the
-default Windows Hello backend (value 4). `CANDIDATE` allows enrollment-time
+successfully without creating a key. On Windows, this example's policy selects
+the Windows Hello plus TPM backend because it requires hardware and device
+binding alongside user verification. `CANDIDATE` allows enrollment-time
 assessment; it does not prove that the resulting key satisfies the policy.
 Inspect the key-specific report after creation. If creation returns
 `SECURITY_POLICY`, keep the requested policy and don't silently weaken it.
@@ -78,3 +77,20 @@ Test a candidate that succeeds, an unmet requirement, an unavailable provider,
 and cancellation. Ensure that each state produces the intended action and that
 saved references survive failed unlocks. Physical prompts and their cancellation
 need a coordinated hardware test; the software fixture covers API refusal paths.
+
+## Unlock a device-bound vault at startup
+
+For silent unlock, require `SILENT_OPERATIONS`, `HARDWARE_BACKED`, `DEVICE_BOUND`,
+and `NON_EXPORTABLE_KEY` in the same policy. Probe and use that policy for both
+enrollment and reopen. A vault can pass its randomly generated 32-byte AES key
+to `protect`, then store the resulting envelope and opaque reference together.
+Use the same associated data on every `unprotect` call for that record. Keep the
+recovered key for the session and encrypt the vault's records with your own
+authenticated-encryption implementation.
+
+Keep the original record when the selected mechanism is unavailable. An
+interactive or password-based mode needs a separate, explicit enrollment or
+migration. Keep application permissions in mind when choosing silent unlock:
+local software with access to the same underlying provider can unlock silently.
+See [Silent storage](../capabilities.md#silent-storage) and
+[Retain the original key state](../errors.md#retain-the-original-key-state).

@@ -3,18 +3,60 @@ package io.github.steveoberst.cryptseal;
 import io.github.steveoberst.cryptseal.internal.NativeBindings;
 
 final class Bindings {
-    private static final NativeBindings API = select();
+    private static volatile NativeBindings api;
+    private static volatile LoadStatus loadStatus;
+    private static volatile String selected = "jni";
 
     private Bindings() {}
-    static NativeBindings api() { return API; }
-    static void requireLoaded() {
-        if (!API.loaded()) throw new CryptsealException(Status.UNSUPPORTED.code(), "Platform or architecture unsupported");
+    static NativeBindings api() {
+        requireLoaded();
+        return api;
     }
 
-    private static NativeBindings select() {
-        String selection = System.getProperty("cryptseal.binding", "auto");
-        if (!selection.equals("auto") && !selection.equals("jna") && !selection.equals("jni"))
-            throw new IllegalArgumentException("cryptseal.binding must be auto, jna, or jni");
+    static LoadStatus loadStatus() { ensureLoaded(); return loadStatus; }
+    static String binding() { ensureLoaded(); return selected; }
+
+    static void requireLoaded() {
+        var status = loadStatus();
+        if (!status.loaded()) throw new CryptsealException(failureStatus(status).code(), message(status));
+    }
+
+    static Status failureStatus(LoadStatus status) {
+        return status instanceof LoadStatus.LoadError ? Status.LIBRARY_NOT_LOADED : Status.UNSUPPORTED;
+    }
+
+    private static String message(LoadStatus status) {
+        return status instanceof LoadStatus.LoadError error ? error.message()
+                : "Platform or architecture unsupported";
+    }
+
+    private static synchronized void ensureLoaded() {
+        if (loadStatus != null) return;
+        String platform = "unknown";
+        try {
+            String selection = System.getProperty("cryptseal.binding", "auto");
+            selected = selection.equals("auto") ? "jni" : selection;
+            if (!selection.equals("auto") && !selection.equals("jna") && !selection.equals("jni"))
+                throw new IllegalArgumentException("cryptseal.binding must be auto, jna, or jni");
+            platform = io.github.steveoberst.cryptseal.internal.NativeLibrary.platform();
+            if (platform == null) {
+                loadStatus = new LoadStatus.UnsupportedPlatform(
+                        System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+                return;
+            }
+            api = select(selection);
+            selected = api.name();
+            loadStatus = selected.equals("jni") ? Native.loadStatus()
+                    : api.loaded() ? new LoadStatus.Loaded(platform)
+                            : new LoadStatus.UnsupportedPlatform(
+                                    System.getProperty("os.name", ""), System.getProperty("os.arch", ""));
+        } catch (LinkageError | RuntimeException failure) {
+            String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
+            loadStatus = new LoadStatus.LoadError(platform, message, failure);
+        }
+    }
+
+    private static NativeBindings select(String selection) {
         if (!selection.equals("jni")) {
             try {
                 Class<?> provider = Class.forName("io.github.steveoberst.cryptseal.jna.internal.JnaBindings", true,

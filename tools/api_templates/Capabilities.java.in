@@ -46,8 +46,8 @@ public record Capabilities(@FIELDS@) {
             Capability.decode(report[REPORT_UNAVAILABLE]), report[REPORT_NATIVE_DETAIL]);
     }
 
-    static Capabilities unsupported() {
-        return new Capabilities(Backend.NONE, Availability.UNSUPPORTED, Status.UNSUPPORTED,
+    static Capabilities unsupported(Status reason) {
+        return new Capabilities(Backend.NONE, Availability.UNSUPPORTED, reason,
                                 Set.of(), Set.of(), Set.of(Capability.values()), 0);
     }
 

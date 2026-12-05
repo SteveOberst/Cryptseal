@@ -1,0 +1,21 @@
+@@ {"defaults": [true, true, true], "name": "create", "return": "OperationOptions", "static": true, "types": ["std::string_view", "std::uint32_t", "std::uint64_t"]}
+from weakref import finalize
+if not isinstance(@arg0@, str):
+    raise TypeError("reason must be str")
+if not 0 <= @arg1@ <= 0xFFFFFFFF or not 0 <= @arg2@ <= 0xFFFFFFFFFFFFFFFF:
+    raise ValueError("timeout or parent window is outside its supported range")
+result = cls()
+library = _library()
+text = @arg0@.encode("utf-8")
+handle = _ctypes.c_void_p()
+_checked(library.cs_operation_create(text, len(text), @arg2@, @arg1@, _ctypes.byref(handle)))
+try:
+    finalize(result, library.cs_operation_close, handle)
+except BaseException:
+    library.cs_operation_close(handle)
+    raise
+result._native_handle = handle
+return result
+@@ {"defaults": [], "name": "cancel", "return": "void", "static": false, "types": []}
+if self._native_handle is not None:
+    _library().cs_operation_cancel(self._native_handle)

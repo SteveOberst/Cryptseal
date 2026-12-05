@@ -19,6 +19,27 @@ else()
     set(cryptseal_composition_platform_libraries cryptseal_crypto)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CRYPTSEAL_TSS2_FOUND)
+    find_program(SWTPM_EXECUTABLE swtpm)
+    if(SWTPM_EXECUTABLE)
+        add_executable(cryptseal-linux-tpm-integration
+            "${PROJECT_SOURCE_DIR}/tests/linux/tpm_integration.cpp"
+            "${PROJECT_SOURCE_DIR}/modules/linux/src/storage_tpm.cpp")
+        cryptseal_native_target(cryptseal-linux-tpm-integration)
+        target_compile_definitions(cryptseal-linux-tpm-integration PRIVATE CRYPTSEAL_TPM_TEST_TCTI)
+        target_include_directories(cryptseal-linux-tpm-integration PRIVATE
+            "${PROJECT_SOURCE_DIR}/modules/linux/src"
+            ${CRYPTSEAL_TSS2_INCLUDE_DIRS})
+        target_link_libraries(cryptseal-linux-tpm-integration PRIVATE
+            cryptseal_backend_contract cryptseal_abi_support cryptseal_crypto ${CMAKE_DL_LIBS})
+        set_target_properties(cryptseal-linux-tpm-integration PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}" FOLDER Tests/Diagnostics)
+        add_test(NAME cryptseal.linux-tpm-integration
+            COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/linux/run_swtpm.py"
+                --swtpm "${SWTPM_EXECUTABLE}" --program "$<TARGET_FILE:cryptseal-linux-tpm-integration>")
+    endif()
+endif()
+
 # Isolated cross-platform composition test: production storage_tpm.cpp with
 # software-only Hello/TPM fakes and the real platform crypto implementation.
 add_executable(cryptseal-tpm-composition-test

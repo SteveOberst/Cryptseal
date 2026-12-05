@@ -241,3 +241,48 @@ const auto status =
 raise(env, status, cs_last_native_detail());
 @@ {"name": "signingClose", "return": "void", "types": ["long"]}
 cs_signing_key_close(reinterpret_cast<cs_signing_key *>(static_cast<uintptr_t>(@arg0@)));
+@@ {"name": "operationCreate", "return": "long", "types": ["byte[]", "long", "int"]}
+return jni<jlong>(env, [&] {
+    Input reason;
+    reason.read(env, @arg0@, 256);
+    cs_operation* operation = nullptr;
+    check(cs_operation_create(reason.bytes.data(), reason.bytes.size(), static_cast<uint64_t>(@arg1@),
+                              static_cast<uint32_t>(@arg2@), &operation));
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(operation));
+});
+@@ {"name": "operationCancel", "return": "void", "types": ["long"]}
+cs_operation_cancel(operationHandle(@arg0@));
+@@ {"name": "operationClose", "return": "void", "types": ["long"]}
+cs_operation_close(operationHandle(@arg0@));
+@@ {"name": "createWithOptions", "return": "long", "types": ["byte[]", "int", "long"]}
+return jni<jlong>(env, [&] {
+    Input label;
+    label.read(env, @arg0@, CS_MAX_LABEL);
+    cs_key* value = nullptr;
+    check(cs_key_create_with_options(label.bytes.data(), label.bytes.size(), static_cast<uint32_t>(@arg1@),
+                                     operationHandle(@arg2@), &value));
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(value));
+});
+@@ {"name": "protectWithOptions", "return": "byte[]", "types": ["long", "byte[]", "byte[]", "long"]}
+return transformWithOptions(env, @arg0@, @arg1@, @arg2@, @arg3@, true);
+@@ {"name": "unprotectWithOptions", "return": "byte[]", "types": ["long", "byte[]", "byte[]", "long"]}
+return transformWithOptions(env, @arg0@, @arg1@, @arg2@, @arg3@, false);
+@@ {"name": "signingCreateWithOptions", "return": "long", "types": ["byte[]", "int", "long"]}
+return jni<jlong>(env, [&] {
+    Input label;
+    label.read(env, @arg0@, CS_MAX_LABEL);
+    cs_signing_key* value = nullptr;
+    check(cs_signing_key_create_with_options(label.bytes.data(), label.bytes.size(), static_cast<uint32_t>(@arg1@),
+                                             operationHandle(@arg2@), &value));
+    return static_cast<jlong>(reinterpret_cast<uintptr_t>(value));
+});
+@@ {"name": "signWithOptions", "return": "byte[]", "types": ["long", "byte[]", "long"]}
+return jni<jbyteArray>(env, [&] {
+    Input message{true};
+    message.read(env, @arg1@, CS_MAX_PAYLOAD);
+    NativeBuffer output;
+    check(cs_sign_with_options(reinterpret_cast<cs_signing_key*>(static_cast<uintptr_t>(@arg0@)),
+                               message.bytes.data(), message.bytes.size(),
+                               operationHandle(@arg2@), &output.buffer));
+    return output.java(env);
+});

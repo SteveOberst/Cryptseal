@@ -55,9 +55,10 @@ Reports don't change native policy or refresh after authentication.
 See [Platform capabilities](../capabilities.md).
 
 `Capabilities.Backend` and `Capabilities.Availability` contain the shared
-values. On Windows, storage policies requiring `HARDWARE_BACKED` or
-`DEVICE_BOUND` select `WINDOWS_HELLO_TPM`. `Status.code()` returns the numeric
-status; `Status.UNKNOWN` represents an unrecognized native code.
+values. On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment.
+When a policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. `Status.code()` returns the numeric status.
+`Status.UNKNOWN` represents an unrecognized native code.
 
 ## Key lifecycle
 
@@ -123,6 +124,18 @@ Keys and references don't retain the input. System providers reject supplied
 PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions.create(String reason, int timeoutMs, long parentWindow)`
+creates single-use options for a built-in provider. Overloads omit trailing
+arguments and default to an empty reason, no deadline, and no foreground hint.
+Pass the object after `Authentication` to `SecureKey.create`, `protect`,
+`unprotect`, `SigningKey.create`, or `sign`. Invoke `cancel()` from another
+thread to request cancellation. A report's `supportsOperationCancellation()`
+indicates that the provider accepts cancellation while an operation is pending.
+The system controls when its dialog closes.
+See [Manage native prompts](../guides/native-prompts.md).
+
 ## Sign and verify data
 
 `SigningKey` adds `SigningAlgorithm algorithm()`,
@@ -150,10 +163,28 @@ or `UNKNOWN`; `code()` retains the numeric code; `nativeDetail()` retains the
 OS diagnostic. Format the Java `int` as unsigned when displaying native
 hexadecimal codes. See [Handle errors](../errors.md) and [limits](c.md#limits).
 
+`Cryptseal.load()` attempts native loading and returns `false` when the platform
+is unsupported or extraction, linking, or ABI validation fails. It does not
+throw for these expected failures. `Cryptseal.loadStatus()` returns the cached
+`LoadStatus.Loaded`, `LoadStatus.UnsupportedPlatform`, or `LoadStatus.LoadError`
+result for the class loader. A load error includes its platform, message, and
+cause. A failed load sets the preflight reason to `LIBRARY_NOT_LOADED`.
+Unsupported targets use `UNSUPPORTED`. Operations throw `CryptsealException`
+with the same status. `Cryptseal.binding()` reports the selected transport
+even after a load failure.
+
+Set `cryptseal.native.platform` to override the resource platform identifier,
+`cryptseal.native.version` to override the extraction version directory, and
+`cryptseal.native.dir` to choose the extraction root. Defaults use the packaged
+SDK version and `java.io.tmpdir`. Each load uses a unique instance directory
+below `cryptseal/<version>/<platform>`.
+
 Closed-handle operations throw `IllegalStateException`, except idempotent
 `close()` and `isOpen()`. Null inputs throw `NullPointerException`; invalid
-authenticator PINs throw `IllegalArgumentException`. Operations and closure on
-one key are serialized. Calls are synchronous and can wait for interaction.
+authenticator PINs throw `IllegalArgumentException`. Operations on one key are
+serialized. `close()` rejects subsequent operations and defers native release
+until the active call returns. Use `OperationOptions.cancel()` to request
+cancellation separately. Calls are synchronous and can wait for interaction.
 Application-owned arrays and authentication values aren't automatically wiped.
 
 The `internal` and `jna.internal` packages contain transport details. The
@@ -161,12 +192,7 @@ separate `cryptseal-jna` dependency contains JNAerator-generated C mappings
 and the adapter; it depends on the base SDK and the locked JNA runtime. It
 doesn't duplicate or merge either dependency. JNAerator runs at build time.
 
-An invalid `cryptseal.binding` property, extraction failure, missing JNA
-dependency, or linkage error can fail class initialization. An unsupported
-target can return an unsupported preflight; a missing library for an expected
-target is a loading error.
-
 ## ABI compatibility
 
-Both transports require ABI 4 and reject mismatched libraries during
+Both transports require ABI 5 and reject mismatched libraries during
 initialization. Stored-data and reference formats are versioned independently.

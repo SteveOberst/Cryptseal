@@ -20,16 +20,18 @@ JAVA = 'jvm/java/io/github/steveoberst/cryptseal/'
 TEMPLATES = ROOT / 'tools/api_templates'
 BANNER = 'Generated from the C++ API by tools/generate_api.py; do not edit.'
 ALIASES = {'delete_credential': 'delete'}
-PY_TYPES = {'std::string': 'str', 'std::string_view': 'str', 'std::uint32_t': 'int',
+PY_TYPES = {'std::string': 'str', 'std::string_view': 'str', 'std::uint32_t': 'int', 'std::uint64_t': 'int',
             'ByteView': 'bytes', 'ByteBuffer': 'bytes', 'void': 'None',
             'std::vector<KeyProvider>': 'list[KeyProvider]', 'bool': 'bool'}
-JAVA_TYPES = {'std::string': 'String', 'std::string_view': 'String', 'std::uint32_t': 'int',
+JAVA_TYPES = {'std::string': 'String', 'std::string_view': 'String', 'std::uint32_t': 'int', 'std::uint64_t': 'long',
               'ByteView': 'byte[]', 'ByteBuffer': 'byte[]', 'void': 'void',
               'Capability': 'Set<Capability>', 'std::vector<KeyProvider>': 'java.util.List<KeyProvider>',
               'bool': 'boolean'}
 DEFAULTS = {'KeyPolicy': ('KeyPolicy()', 'KeyPolicy.DEFAULT'),
             'Authentication': ('Authentication()', 'Authentication.automatic()'),
             'KeyProvider': ('KeyProvider()', 'KeyProvider.system()'),
+            'OperationOptions': ('OperationOptions()', 'OperationOptions.DEFAULT'),
+            'std::uint32_t': ('0', '0'), 'std::uint64_t': ('0', '0L'),
             'std::string_view': ('""', '""'), 'ByteView': ('b""', 'new byte[0]')}
 VALUE_RECORDS = ('KeyPolicy', 'Capabilities', 'Preflight')
 

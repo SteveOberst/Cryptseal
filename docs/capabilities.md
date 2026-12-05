@@ -44,10 +44,9 @@ to satisfy a requirement.
 
 `SecureKey.probe(policy)` / C++ `SecureKey::probe(policy)` checks the built-in
 encryption backend without authentication UI. Pass the same policy as enrollment;
-in C use `cs_probe_for_policy`. On Windows, hardware or device
-requirements select the combined Hello/TPM storage path. Its preflight can be
-`CANDIDATE` while key-specific bits remain unknown: that means prerequisites
-are present and enrollment can assess them, not that a key is already verified.
+in C use `cs_probe_for_policy`. Preflight can return `CANDIDATE` while
+key-specific bits remain unknown. Enrollment and open assess those properties
+on the actual key.
 `SigningKey.probe()` / C++ `SigningKey::probe()` check signing
 independently. General-purpose signing is unavailable on the external FIDO2
 backend and the Linux built-in backend. External-device discovery and probing
@@ -147,11 +146,49 @@ Backend identifiers have these meanings:
 
 | Value | Name | Scope |
 | --- | --- | --- |
-| 0 | `NONE` | No built-in mechanism; used by the Linux platform backend. |
+| 0 | `NONE` | No mechanism selected or available for the requested operation. |
 | 2 | `SECURE_ENCLAVE` | macOS preview: Secure Enclave key agreement for encryption and ECDSA for signing, with Touch ID policy. |
 | 3 | `FIDO2` | An explicitly selected external libfido2 authenticator. |
 | 4 | `WINDOWS_HELLO` | Windows Hello Key Credential Manager; used by encryption and signing. |
 | 5 | `WINDOWS_HELLO_TPM` | Windows storage combines Hello verification with an additional TPM decryption key. |
+| 6 | `WINDOWS_TPM` | Windows storage uses a TPM 2.0 key with no user verification. |
+| 7 | `LINUX_TPM` | Linux TPM 2.0 storage with a device-bound owner-hierarchy primary key. |
+| 8 | `SECURE_ENCLAVE_SILENT` | macOS preview uses Secure Enclave key agreement without user verification. |
+
+### Silent storage
+
+Require `SILENT_OPERATIONS` to select storage that can create, open, protect,
+and unprotect without presenting authentication UI. Add `HARDWARE_BACKED`,
+`DEVICE_BOUND`, and `NON_EXPORTABLE_KEY` to require those properties explicitly.
+The library rejects policies that combine silent operations with user
+verification or a specific verification method.
+
+On Windows, the silent policy selects the Platform Crypto Provider. Enrollment
+creates a per-user TPM 2.0 key and verifies its use before returning it. Opening
+evaluates the saved key rather than enrolling a replacement. A provider that needs
+interaction returns an error. On a system without a silent storage implementation,
+the policy probe returns an unsupported or unavailable report. Probes never
+enroll a key.
+
+On macOS, the preview silent path uses a Secure Enclave key with private key
+usage enabled and no biometric requirement. The stored reference contains
+the wrapped key representation. The Secure Enclave must be available to
+the host process and the device must be unlocked.
+
+On Linux, this policy uses the TPM 2.0 resource-manager device at
+`/dev/tpmrm0` through tpm2-tss. The library loads the TPM provider at runtime;
+missing tpm2-tss libraries or a missing device make this backend unavailable
+without preventing other backends from loading. Enrollment and opening verify
+the name of a TPM owner-hierarchy primary key before enforcing hardware and
+device binding. This is local provider evidence, not a TPM attestation. The
+opaque reference is a bounded versioned identifier for that primary key; it
+does not identify a separately deletable credential. Deleting the reference
+cannot revoke copies of it, and the Linux backend returns `UNSUPPORTED` for
+credential deletion. The Linux backend does not support gate checks.
+
+`ENCRYPTION_WITHOUT_AUTHENTICATION` describes protection only.
+`SILENT_OPERATIONS` also covers decryption and key setup. A synchronous silent
+call can take time. In a desktop app, run it off the UI or render thread.
 
 ### Windows Hello
 
@@ -171,10 +208,11 @@ by the TPM. This default mechanism doesn't establish `HARDWARE_BACKED` or
 rejects it even when a TPM is present. `FRESH_USER_VERIFICATION` remains a
 separate, unestablished property beyond the native policy.
 
-For new storage, requiring `HARDWARE_BACKED` or `DEVICE_BOUND` selects
-`WINDOWS_HELLO_TPM`. It needs TPM 2 and the Microsoft Platform Crypto Provider
-in addition to Hello. It creates a separate, persistent RSA decryption key
-with no custom PIN, verifies its identity and policy, and tests its private
+For new storage, Windows first checks `SILENT_OPERATIONS`, which selects
+`WINDOWS_TPM`. When a policy omits that bit, requiring `HARDWARE_BACKED` or
+`DEVICE_BOUND` selects `WINDOWS_HELLO_TPM`. This mechanism uses TPM 2 and the
+Microsoft Platform Crypto Provider alongside Hello. It creates a persistent RSA
+decryption key with no custom PIN, verifies its identity and policy, and tests its private
 operation. Only after successful pair assessment does it enforce hardware and
 device binding. `NON_EXPORTABLE_KEY` additionally requires the checked Hello
 key's export policy. Failure never retries the default Hello-only path.
@@ -201,7 +239,7 @@ The SDK offers public-key encryption without authentication, but decryption uses
 a private-key operation. It does not expose a PIN fallback or credential
 deletion. Changes to biometric enrollment can invalidate a reference.
 
-### External FIDO2 and Linux
+### External FIDO2
 
 The external backend requires `hmac-secret`, credential protection, and an
 enrolled PIN or built-in verification. It requests mandatory verification and
@@ -211,9 +249,9 @@ The authenticator implements its verification policy. Reported device binding
 after enrollment describes
 non-backup credential flags, not binding to the host computer.
 
-The Linux built-in backend reports `NONE` and `UNSUPPORTED`. An external FIDO2
-device can still be selected in a libfido2-enabled build. Linux TPM presence or
-a desktop fingerprint reader does not enable a built-in backend.
+On Linux, use the built-in TPM backend for silent storage or choose an external
+FIDO2 provider for interactive storage. Cryptseal does not integrate a Linux
+desktop biometric service.
 
 ## Implementation coverage
 
@@ -224,9 +262,10 @@ path and from completed platform testing:
 | --- | --- | --- |
 | Windows Hello | Default storage and independent signing use the native Hello operation. | Both remain unestablished for this mechanism. Existing references reject strict hardware/device requirements. |
 | Windows Hello/TPM | New strict storage requires both Hello and a separate PCP/TPM key. | Both are enforced after concrete pair assessment under the local provider contract. This is separate from independent hardware attestation. |
+| Windows TPM | Silent storage through a TPM 2.0 key in the Windows Platform Crypto Provider. | Both are enforced after concrete key assessment. |
 | macOS Secure Enclave (preview) | Storage and signing configure Secure Enclave keys and native access control. | Hardware backing and device binding follow the native key mechanism. |
 | External FIDO2 | Storage uses mandatory UV and verified assertions; physical-token tests are pending. | Trusted hardware provenance isn't implemented. Backup flags are reported and aren't proof of host-computer binding. Strict requirements are rejected. |
-| Linux built-in | Unsupported; use an explicit external FIDO2 device. | No built-in key is created. |
+| Linux TPM | Silent storage through tpm2-tss and `/dev/tpmrm0`. | Both are enforced after TPM identity and key assessment. Control which local processes can access the TPM device. |
 
 The requirements API rejects missing properties instead of enabling a missing
 backend implementation. See [Verification status](#verification-status) for
@@ -252,6 +291,7 @@ the `CS_` prefix; each mask is `1u << bit`:
 | 10 | `TPM_CREDENTIAL_REPORTED` | A TPM-credential indication from a native API; retained for legacy diagnostics. |
 | 11 | `USER_VERIFICATION_REQUESTED` | The backend explicitly requests verification. |
 | 12 | `TPM_2_PRESENT` | TPM 2 is present; this does not attest a key. |
+| 13 | `SILENT_OPERATIONS` | Storage setup, open, encryption, and decryption require no UI or user verification. |
 
 Requiring a property that is only reported or unknown fails the policy check,
 subject to the Windows key-specific assessment described earlier. For example,
@@ -264,7 +304,9 @@ Implementation and observed device behavior have different scopes:
 | Area | Evidence in this development checkout |
 | --- | --- |
 | Windows 11 x64 | Real default Hello storage and independent signing passed through Python, JNI, and JNA. Combined Hello/TPM storage passed strict enrollment and persisted JSON decryption through Python, JNI, JNA, and an independently built C++ consumer, plus altered data, cancellation, and cleanup with either key half missing. An old Hello-only record remained readable and rejected stronger requirements. The native PCP profile passed separate-process private OAEP operation and exact-identity checks. A strict Hello/TPM record created before a Windows restart decrypted successfully after the restart using the Windows release wheel. |
-| Linux x64 | Ubuntu 24.04 WSL native builds, Python wheels, JNI/JNA loading, and simulated-backend round trips passed locally. The virtual CTAP integration also exercises the production FIDO2 storage path with real libfido2. |
+| Silent Windows TPM | JNI enrolled two real TPM keys with the same label, opened both in a second JVM, and verified credential deletion. |
+| Linux x64 | Ubuntu 24.04 WSL native builds, Python wheels, JNI/JNA loading, and simulated-backend round trips passed locally. The tpm2-tss integration recovered a protected key on its original swtpm instance and rejected the same reference on a second instance. |
+| Fabric Loader | Fabric Loader discovered a nested SDK JAR and loaded its packaged JNI library through Knot. The harness runs without launching Minecraft. |
 | JNA on Windows and Linux | Generated ABI layout, transport selection, JNI-free native loading, and simulated-backend checks passed locally. Real Windows Hello decryption and signing also passed through JNA. |
 | Signing and offline verification | Real Windows Hello signatures passed cross-language verification through Python, JNI, and JNA; changed messages and signatures were rejected. Native fixtures and OpenSSL-generated RSA/P-256 vectors passed on Windows and Linux. |
 | macOS ARM64 (preview) | macOS 15 ARM64 CI passed native Swift tests, software cryptography, simulated Secure Enclave/LocalAuthentication APIs beneath the complete production backend, JNI/JNA and language examples, plus native/JVM/wheel package audits. Simulated capability reports exercise policy behavior; they aren't hardware evidence. |

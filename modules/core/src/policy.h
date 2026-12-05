@@ -3,6 +3,9 @@
 namespace cryptseal {
 inline void validate_requirements(const uint32_t required) {
     require((required & ~all_capabilities) == 0, CS_INVALID_ARGUMENT);
+    constexpr uint32_t verification = CS_USER_VERIFICATION_REQUIRED | CS_FRESH_USER_VERIFICATION |
+        CS_BIOMETRIC_AUTHENTICATION | CS_PIN_AUTHENTICATION | CS_USER_VERIFICATION_REQUESTED;
+    require((required & CS_SILENT_OPERATIONS) == 0 || (required & verification) == 0, CS_INVALID_ARGUMENT);
 }
 inline void require_candidate(const NativeCapabilities &report) {
     if (report.availability != CS_AVAILABILITY_CANDIDATE)

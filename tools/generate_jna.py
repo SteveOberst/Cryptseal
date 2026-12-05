@@ -87,7 +87,8 @@ def signatures() -> dict[str, tuple[str, list[str]]]:
         if parameter:
             declaration = re.sub(r'\b\w+\s*$', '', declaration).strip()
         declaration = re.sub(r'\s+', '', declaration)
-        types = {'void': 'void', 'uint32_t': 'int', 'cs_status': 'int', 'size_t': 'long',
+        types = {'void': 'void', 'uint32_t': 'int', 'uint64_t': 'long', 'cs_status': 'int', 'size_t': 'long',
+                 'cs_operation*': 'Pointer', 'cs_operation**': 'PointerByReference',
                  'char*': 'Pointer', 'uint8_t*': 'Pointer', 'cs_key*': 'Pointer',
                  'cs_signing_key*': 'Pointer', 'cs_key**': 'PointerByReference',
                  'cs_signing_key**': 'PointerByReference', 'cs_capabilities*': 'cs_capabilities',

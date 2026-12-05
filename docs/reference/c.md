@@ -63,7 +63,7 @@ The header defines these ABI and size constants:
 
 | Constant | Value | Applies to |
 | --- | --- | --- |
-| `CS_ABI_VERSION` | 4 | The public ABI version. |
+| `CS_ABI_VERSION` | 5 | The public ABI version. |
 | `CS_MAX_PAYLOAD` | 67,108,864 bytes (64 MiB) | Plaintext per protect/unprotect operation or message per sign/verify operation. Ciphertext includes additional envelope bytes. |
 | `CS_MAX_AAD` | 1,048,576 bytes (1 MiB) | Associated data per operation. |
 | `CS_MAX_REFERENCE` | 8192 bytes | Serialized key reference. |
@@ -113,9 +113,10 @@ obtained; its `reason` can still describe a device failure. Null required
 pointers return `CS_INVALID_ARGUMENT`.
 
 `cs_probe_for_policy` reports the built-in path selected for `required` without
-enrollment or authentication UI. On Windows, `CS_HARDWARE_BACKED` or
-`CS_DEVICE_BOUND` selects `CS_BACKEND_WINDOWS_HELLO_TPM` (value 5); other
-requirements select `CS_BACKEND_WINDOWS_HELLO` (value 4). `CS_AVAILABILITY_CANDIDATE`
+enrollment or authentication UI. On Windows, `CS_SILENT_OPERATIONS` selects
+`CS_BACKEND_WINDOWS_TPM` (value 6). When that bit is absent, `CS_HARDWARE_BACKED`
+or `CS_DEVICE_BOUND` selects `CS_BACKEND_WINDOWS_HELLO_TPM` (value 5). The
+default is `CS_BACKEND_WINDOWS_HELLO` (value 4). `CS_AVAILABILITY_CANDIDATE`
 means the path can assess the remaining requirements during create or open.
 It does not mean that `enforced` already covers every requirement. A report
 with `CS_SECURITY_POLICY` means the path cannot meet the request. Opening a
@@ -214,6 +215,27 @@ verification; a nonempty PIN for a built-in platform key returns
 FIDO2; decryption requires the selected mechanism's protected operation.
 Wrong-key, authentication, cancellation, and tag failures have separate
 [statuses](../errors.md).
+
+## Configure one operation
+
+Allocate a `cs_operation` with `cs_operation_create(reason, reason_size,
+parent_window, timeout_ms, &operation)`. Pass an optional UTF-8 prompt reason of
+up to 256 bytes without ASCII control characters. Pass a same-process HWND as
+`parent_window` on Windows or zero to omit it. The timeout starts at the native
+call in milliseconds. Use zero for no deadline.
+
+Pass the operation once to `cs_key_create_with_options`,
+`cs_protect_with_options`, `cs_unprotect_with_options`,
+`cs_signing_key_create_with_options`, or `cs_sign_with_options`. These entry
+points take the same key, data, and output arguments as their basic variants,
+with `operation` before the output argument. They support built-in providers.
+
+Call `cs_operation_cancel(operation)` from another thread to request
+cancellation. Keep the operation and key alive until the call and all
+cancellation requests return, then call `cs_operation_close(operation)`. A
+cancelled or expired call returns `CS_CANCELLED` or `CS_TIMED_OUT` when it
+observes the request. The platform controls when any system prompt closes.
+See [Manage native prompts](../guides/native-prompts.md).
 
 ## Check, delete, and release
 

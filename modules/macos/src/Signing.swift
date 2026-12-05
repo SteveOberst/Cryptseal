@@ -22,14 +22,15 @@ private func signingLoad(_ reference: UnsafePointer<UInt8>, _ size: Int, _ conte
 
 @_cdecl("cs_mac_signing_create")
 func macSigningCreate(_ label: UnsafePointer<UInt8>?, _ labelSize: Int, _ output: UnsafeMutablePointer<UInt8>,
-                      _ capacity: Int, _ written: UnsafeMutablePointer<Int>) -> UInt32 {
+                      _ capacity: Int, _ written: UnsafeMutablePointer<Int>,
+                      _ promptReason: UnsafePointer<CChar>?) -> UInt32 {
     written.pointee = 0
     guard let name = String(data: signingData(label, labelSize), encoding: .utf8) else { return UInt32(CS_INVALID_ARGUMENT) }
     guard let access = try? EnclaveKeyPolicy.accessControl() else {
         return UInt32(CS_SECURITY_POLICY)
     }
-    let context = authenticationContext(reason: "Sign data with Cryptseal", silent: false)
-    context.localizedReason = name.isEmpty ? "Create a Cryptseal signing key" : "Create a signing key for \(name)"
+    let reason = name.isEmpty ? "Create a Cryptseal signing key" : "Create a signing key for \(name)"
+    let context = authenticationContext(reason: reason, silent: false, promptReason: promptReason)
     defer { context.invalidate() }
     do {
         let key = try PlatformKeys.createSigning(access: access, context: context)
@@ -74,9 +75,11 @@ func macSigningOpen(_ reference: UnsafePointer<UInt8>, _ size: Int) -> UInt32 {
 
 @_cdecl("cs_mac_signing_sign")
 func macSigningSign(_ reference: UnsafePointer<UInt8>, _ size: Int, _ message: UnsafePointer<UInt8>?, _ messageSize: Int,
-                    _ output: UnsafeMutablePointer<UInt8>, _ capacity: Int, _ written: UnsafeMutablePointer<Int>) -> UInt32 {
+                    _ output: UnsafeMutablePointer<UInt8>, _ capacity: Int, _ written: UnsafeMutablePointer<Int>,
+                    _ promptReason: UnsafePointer<CChar>?) -> UInt32 {
     written.pointee = 0
-    let context = authenticationContext(reason: "Sign data with Cryptseal", silent: false)
+    let context = authenticationContext(reason: "Sign data with Cryptseal", silent: false,
+                                         promptReason: promptReason)
     defer { context.invalidate() }
     do {
         let key = try signingLoad(reference, size, context)

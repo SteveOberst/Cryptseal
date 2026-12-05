@@ -8,6 +8,8 @@
 /jvm/build/
 /jvm/jna/build/
 /tests/fido2/authenticator/target/
+/tests/fabric-loader/.gradle/
+/tests/fabric-loader/build/
 __pycache__/
 *.pyc
 /.idea/

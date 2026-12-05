@@ -10,17 +10,34 @@ final class NativeHandle implements AutoCloseable {
     private static final Cleaner CLEANER = Cleaner.create();
     private final State state;
     private final Cleaner.Cleanable cleanable;
+    private final Object operations = new Object();
 
     private static final class State implements Runnable {
         private long handle;
         private final LongConsumer release;
+        private int active;
+        private boolean closed;
         State(long handle, LongConsumer release) {
             this.handle = handle;
             this.release = release;
         }
         @Override
         public synchronized void run() {
-            if (handle != 0) {
+            closed = true;
+            releaseIfIdle();
+        }
+        synchronized long acquire() {
+            if (closed) throw new IllegalStateException("Cryptseal key is closed");
+            ++active;
+            return handle;
+        }
+        synchronized void complete() {
+            --active;
+            if (closed) releaseIfIdle();
+        }
+        synchronized boolean isOpen() { return !closed; }
+        private void releaseIfIdle() {
+            if (active == 0 && handle != 0) {
                 release.accept(handle);
                 handle = 0;
             }
@@ -36,10 +53,13 @@ final class NativeHandle implements AutoCloseable {
 
     <T> T use(LongFunction<T> operation) {
         try {
-            synchronized (state) {
-                if (state.handle == 0)
-                    throw new IllegalStateException("Cryptseal key is closed");
-                return operation.apply(state.handle);
+            synchronized (operations) {
+                long handle = state.acquire();
+                try {
+                    return operation.apply(handle);
+                } finally {
+                    state.complete();
+                }
             }
         } finally {
             Reference.reachabilityFence(this);
@@ -48,10 +68,10 @@ final class NativeHandle implements AutoCloseable {
 
     @Override
     public void close() {
-        synchronized (state) { cleanable.clean(); }
+        cleanable.clean();
     }
 
     boolean isOpen() {
-        synchronized (state) { return state.handle != 0; }
+        return state.isOpen();
     }
 }

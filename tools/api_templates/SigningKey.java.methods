@@ -5,12 +5,12 @@ if (!@arg1@.locator().isEmpty())
     return new Preflight(@arg0@, new Capabilities(Capabilities.Backend.FIDO2,
             Capabilities.Availability.UNSUPPORTED, Status.UNSUPPORTED,
             java.util.Set.of(), java.util.Set.of(), java.util.Set.of(), 0));
-return Preflight.query(@arg0@, Bindings.api()::signingReportForPolicy);
+return Preflight.query(@arg0@, required -> Bindings.api().signingReportForPolicy(required));
 @@ {"defaults": [false], "name": "delete_reference", "return": "void", "static": true, "types": ["ByteView"]}
 Objects.requireNonNull(@arg0@, "@arg0@");
 Bindings.requireLoaded();
 Bindings.api().signingDeleteReference(@arg0@);
-@@ {"defaults": [true, true, true, true], "name": "create", "return": "SigningKey", "static": true, "types": ["std::string_view", "KeyPolicy", "KeyProvider", "Authentication"]}
+@@ {"defaults": [true, true, true, true, true], "name": "create", "return": "SigningKey", "static": true, "types": ["std::string_view", "KeyPolicy", "KeyProvider", "Authentication", "OperationOptions"]}
 Objects.requireNonNull(@arg0@, "@arg0@");
 Objects.requireNonNull(@arg1@, "@arg1@");
 Objects.requireNonNull(@arg2@, "@arg2@");
@@ -21,7 +21,11 @@ if (!@arg2@.locator().isEmpty())
 byte[] pin = @arg3@.pinBytes();
 if (@arg2@.locator().isEmpty() && pin.length != 0)
     throw new CryptsealException(Status.INVALID_ARGUMENT.code(), "System authentication does not accept a supplied PIN");
+Objects.requireNonNull(@arg4@, "options");
 byte[] name = @arg0@.getBytes(StandardCharsets.UTF_8);
+if (@arg4@.configured()) {
+    return @arg4@.use(operation -> wrap(Bindings.api().signingCreateWithOptions(name, @arg1@.mask(), operation)));
+}
 return wrap(Bindings.api().signingCreate(name, @arg1@.mask()));
 @@ {"defaults": [false, true, true], "name": "open", "return": "SigningKey", "static": true, "types": ["ByteView", "KeyPolicy", "KeyProvider"]}
 Objects.requireNonNull(@arg0@, "@arg0@");
@@ -40,11 +44,15 @@ return use(Bindings.api()::signingReference);
 @@ {"defaults": [], "name": "public_key", "return": "SigningPublicKey", "static": false, "types": []}
 return use(handle -> SigningPublicKey.fromDer(
         SigningAlgorithm.decode(Bindings.api().signingAlgorithm(handle)), Bindings.api().signingPublicKey(handle)));
-@@ {"defaults": [false, true], "name": "sign", "return": "ByteBuffer", "static": false, "types": ["ByteView", "Authentication"]}
+@@ {"defaults": [false, true, true], "name": "sign", "return": "ByteBuffer", "static": false, "types": ["ByteView", "Authentication", "OperationOptions"]}
 Objects.requireNonNull(@arg0@, "@arg0@");
 Objects.requireNonNull(@arg1@, "@arg1@");
 if (@arg1@.pinBytes().length != 0)
     throw new CryptsealException(Status.INVALID_ARGUMENT.code(), "System authentication does not accept a supplied PIN");
+Objects.requireNonNull(@arg2@, "options");
+if (@arg2@.configured()) {
+    return @arg2@.use(operation -> use(handle -> Bindings.api().signWithOptions(handle, @arg0@, operation)));
+}
 return use(h -> Bindings.api().sign(h, @arg0@));
 @@ {"defaults": [], "name": "delete_credential", "return": "void", "static": false, "types": []}
 use(handle -> {

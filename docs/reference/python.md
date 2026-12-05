@@ -32,10 +32,9 @@ the concrete key. Pass the same policy to create or open.
 Reports don't change native policy or refresh after authentication. See
 [Platform capabilities](../capabilities.md).
 
-On Windows, storage policies requiring `HARDWARE_BACKED` or `DEVICE_BOUND`
-select `WINDOWS_HELLO_TPM`. Opening follows the backend in the saved reference
-and doesn't upgrade an existing key. Reported-only properties don't satisfy
-requirements.
+On Windows, `SILENT_OPERATIONS` selects `WINDOWS_TPM` for enrollment. When a
+policy omits that bit, `HARDWARE_BACKED` or `DEVICE_BOUND` selects
+`WINDOWS_HELLO_TPM`. Opening a saved reference uses its recorded backend.
 
 ## Key lifecycle
 
@@ -100,6 +99,14 @@ Keys and references don't retain that input. System providers reject supplied
 PINs with `INVALID_ARGUMENT`; Windows Hello and Touch ID use system UI.
 See [Choose a key provider](../guides/providers.md).
 
+## Configure one operation
+
+`OperationOptions.create(reason="", timeout_ms=0, parent_window=0)` creates
+single-use options for a built-in provider. Pass `options=options` with
+`SecureKey.create`, `protect`, `unprotect`, `SigningKey.create`, or `sign`.
+Call `options.cancel()` from another thread to request cancellation. Keep the
+key open until the call returns. See [Manage native prompts](../guides/native-prompts.md).
+
 ## Sign and verify data
 
 `SigningKey` adds these methods:
@@ -142,7 +149,7 @@ automatically wiped.
 
 ## ABI compatibility
 
-The loader requires ABI 4 and raises `ImportError` for a mismatched library.
+The loader requires ABI 5 and raises `ImportError` for a mismatched library.
 Stored-data and reference formats are versioned independently of the ABI.
 The build installs the complete generated package; `python/src/cryptseal`
 contains private runtime support and isn't an importable SDK checkout.

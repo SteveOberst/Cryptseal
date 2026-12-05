@@ -1,4 +1,5 @@
 #include <cryptseal/internal/signing_backend.h>
+#include <cryptseal/internal/operation.h>
 
 #include "bridge.h"
 
@@ -30,7 +31,8 @@ Bytes public_key(const View reference) {
 Bytes create(const View label, NativeCapabilities&) {
     Bytes output(CS_MAX_REFERENCE - 5);
     size_t written{};
-    const auto status = cs_mac_signing_create(label.data(), label.size(), output.data(), output.size(), &written);
+    const auto status = cs_mac_signing_create(label.data(), label.size(), output.data(), output.size(),
+                                             &written, operation_reason());
     require(status == CS_OK, status);
     require(written != 0 && written <= output.size(), CS_PLATFORM_ERROR);
     output.resize(written);
@@ -40,7 +42,7 @@ Bytes sign(const View reference, const View message) {
     Bytes output(CS_MAX_SIGNATURE);
     size_t written{};
     const auto status = cs_mac_signing_sign(reference.data(), reference.size(), message.data(), message.size(),
-        output.data(), output.size(), &written);
+        output.data(), output.size(), &written, operation_reason());
     require(status == CS_OK, status);
     require(written != 0 && written <= output.size(), CS_PLATFORM_ERROR);
     output.resize(written);

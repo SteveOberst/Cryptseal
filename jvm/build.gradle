@@ -29,6 +29,10 @@ tasks.withType(Jar).configureEach {
     from('../third_party/licenses') { into 'META-INF/licenses' }
 }
 
+tasks.named('processResources') {
+    from('../version.txt') { into 'META-INF/cryptseal' }
+}
+
 tasks.named('sourcesJar') {
     exclude('META-INF/cryptseal/**')
     from('../include') { into 'native/include' }

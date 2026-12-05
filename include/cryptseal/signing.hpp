@@ -60,14 +60,17 @@ public:
     SigningKey& operator=(SigningKey&&) noexcept = default;
 
     [[nodiscard]] static SigningKey create(const std::string_view label = {}, const KeyPolicy policy = {},
-                                          const KeyProvider& provider = {}, const Authentication& authentication = {}) {
+                                          const KeyProvider& provider = {}, const Authentication& authentication = {},
+                                          const OperationOptions& options = {}) {
         detail::require_abi();
         const auto required = detail::mask(policy);
         if (!provider.path_.empty()) throw NativeError(Status::UNSUPPORTED);
         if (!authentication.pin_.empty()) throw NativeError(Status::INVALID_ARGUMENT);
         cs_signing_key* value = nullptr;
-        const auto status = cs_signing_key_create(reinterpret_cast<const std::uint8_t*>(label.data()),
-            label.size(), required, &value);
+        const auto* name = reinterpret_cast<const std::uint8_t*>(label.data());
+        const auto status = options.value_
+            ? cs_signing_key_create_with_options(name, label.size(), required, options.value_.get(), &value)
+            : cs_signing_key_create(name, label.size(), required, &value);
         return SigningKey(Handle::adopt(status, value));
     }
     [[nodiscard]] static SigningKey open(const ByteView reference, const KeyPolicy policy = {},
@@ -99,10 +102,13 @@ public:
         detail::check(cs_signing_public_key(handle_.get(), &output.value));
         return SigningPublicKey::from_der(algorithm(), output.copy(CS_MAX_PUBLIC_KEY));
     }
-    [[nodiscard]] ByteBuffer sign(const ByteView data, const Authentication& authentication = {}) const {
+    [[nodiscard]] ByteBuffer sign(const ByteView data, const Authentication& authentication = {},
+                                  const OperationOptions& options = {}) const {
         if (!authentication.pin_.empty()) throw NativeError(Status::INVALID_ARGUMENT);
         detail::Buffer output;
-        detail::check(cs_sign(handle_.get(), data.data(), data.size(), &output.value));
+        detail::check(options.value_
+            ? cs_sign_with_options(handle_.get(), data.data(), data.size(), options.value_.get(), &output.value)
+            : cs_sign(handle_.get(), data.data(), data.size(), &output.value));
         return output.copy(CS_MAX_SIGNATURE);
     }
     void delete_credential() { detail::check(cs_signing_key_delete(handle_.get())); close(); }

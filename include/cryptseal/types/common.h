@@ -9,7 +9,7 @@ extern "C" {
 #include <stdint.h>
 #include <cryptseal/abi/export.h>
 
-#define CS_ABI_VERSION 4u
+#define CS_ABI_VERSION 5u
 #define CS_MAX_PAYLOAD (64u * 1024u * 1024u)
 #define CS_MAX_AAD (1024u * 1024u)
 #define CS_MAX_REFERENCE 8192u
@@ -44,7 +44,17 @@ enum {
   CS_PIN_REQUIRED = 21,
   CS_PIN_INVALID = 22,
   CS_PIN_BLOCKED = 23,
-  CS_INVALID_SIGNATURE = 24
+  CS_INVALID_SIGNATURE = 24,
+  CS_TPM_MISSING = 25,
+  CS_TPM_PROVIDER_UNAVAILABLE = 26,
+  CS_HELLO_NOT_CONFIGURED = 27,
+  CS_SECURE_ENCLAVE_MISSING = 28,
+  CS_BIOMETRY_NOT_ENROLLED = 29,
+  CS_ENTITLEMENT_MISSING = 30,
+  CS_AUTHENTICATOR_LOCKED = 31,
+  CS_INTERACTION_REQUIRED = 32,
+  CS_TIMED_OUT = 33,
+  CS_LIBRARY_NOT_LOADED = 34
 };
 
 enum {
@@ -52,7 +62,10 @@ enum {
   CS_BACKEND_SECURE_ENCLAVE = 2,
   CS_BACKEND_FIDO2 = 3,
   CS_BACKEND_WINDOWS_HELLO = 4,
-  CS_BACKEND_WINDOWS_HELLO_TPM = 5
+  CS_BACKEND_WINDOWS_HELLO_TPM = 5,
+  CS_BACKEND_WINDOWS_TPM = 6,
+  CS_BACKEND_LINUX_TPM = 7,
+  CS_BACKEND_SECURE_ENCLAVE_SILENT = 8
 };
 enum {
   CS_AVAILABILITY_UNSUPPORTED = 0,
@@ -72,7 +85,9 @@ enum {
   CS_DELETE_CREDENTIAL = 1u << 9,
   CS_TPM_CREDENTIAL_REPORTED = 1u << 10,
   CS_USER_VERIFICATION_REQUESTED = 1u << 11,
-  CS_TPM_2_PRESENT = 1u << 12
+  CS_TPM_2_PRESENT = 1u << 12,
+  /* Requires storage operations to run without user verification or UI. */
+  CS_SILENT_OPERATIONS = 1u << 13
 };
 
 typedef struct cs_capabilities {
@@ -86,6 +101,14 @@ typedef struct cs_capabilities {
 } cs_capabilities;
 
 typedef struct cs_buffer { uint8_t *data; size_t size; } cs_buffer;
+typedef struct cs_operation cs_operation;
+/* Configures one call. Zero timeout leaves the call without a deadline.
+ * The owner keeps the operation alive until use and cancellation complete. */
+CS_API cs_status cs_operation_create(const uint8_t *reason, size_t reason_size,
+                                     uint64_t parent_window, uint32_t timeout_ms,
+                                     cs_operation **out);
+CS_API void cs_operation_cancel(cs_operation *operation);
+CS_API void cs_operation_close(cs_operation *operation);
 CS_API uint32_t cs_abi_version(void);
 CS_API const char *cs_status_message(cs_status status);
 /* OS detail for the last status-returning operation on this thread, or zero.

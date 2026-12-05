@@ -1,0 +1,32 @@
+plugins {
+    id 'application'
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'net.fabricmc:fabric-loader:0.16.10'
+    implementation 'org.ow2.asm:asm:9.7.1'
+    implementation 'org.ow2.asm:asm-analysis:9.7.1'
+    implementation 'org.ow2.asm:asm-commons:9.7.1'
+    implementation 'org.ow2.asm:asm-tree:9.7.1'
+    implementation 'org.ow2.asm:asm-util:9.7.1'
+    implementation 'net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7'
+}
+
+application {
+    mainClass = 'FabricResourceSmoke'
+}
+
+sourceSets.main.java.srcDir('.')
+
+tasks.named('run') {
+    if (project.hasProperty('sdkJar')) args project.property('sdkJar')
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}

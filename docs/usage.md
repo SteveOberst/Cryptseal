@@ -1,8 +1,10 @@
 # Protect application data
 
 Encrypt a small application record and decrypt it with the original credential.
-This entry guide uses Windows Hello or Secure Enclave. On Linux, follow
-[Choose a key provider](guides/providers.md).
+This entry guide uses Windows Hello or Secure Enclave. For interactive storage
+on Linux, follow [Choose a key provider](guides/providers.md). For an unlock
+without an authentication prompt, see
+[Unlock a device-bound vault at startup](guides/choose-policy.md#unlock-a-device-bound-vault-at-startup).
 
 ## Before you begin
 

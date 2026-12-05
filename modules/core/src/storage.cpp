@@ -1,6 +1,7 @@
 #include "storage.h"
 #include "policy.h"
 #include <cryptseal/internal/fido_backend.h>
+#include <cryptseal/internal/operation.h>
 namespace cryptseal {
 namespace {
 constexpr std::array<Byte, 4> key_magic{'C', 'S', 'K', 1};
@@ -37,6 +38,7 @@ StorageKey StorageKey::create(const View display_name, const uint32_t required) 
     key.reference.push_back(selected.backend);
     const auto reference = selected.create(display_name, capabilities);
     try {
+        checkpoint();
         require_policy(capabilities, required);
         require(!reference.empty() && reference.size() <= CS_MAX_REFERENCE - key_prefix,
                 CS_PLATFORM_ERROR);
@@ -46,7 +48,9 @@ StorageKey StorageKey::create(const View display_name, const uint32_t required) 
         try {
             selected.delete_key(reference);
         } catch (const Error& cleanup) {
-            throw Error{CS_PLATFORM_ERROR, cleanup.native_detail};
+            if (cleanup.status != CS_UNSUPPORTED || current_operation == nullptr ||
+                current_operation->status() == CS_OK)
+                throw Error{CS_PLATFORM_ERROR, cleanup.native_detail};
         } catch (...) {
             throw Error{CS_PLATFORM_ERROR};
         }
@@ -62,14 +66,17 @@ StorageKey StorageKey::open(const View bytes, const uint32_t required) {
         std::equal(key_magic.begin(), key_magic.end(), bytes.begin()) &&
         bytes[4] == CS_BACKEND_FIDO2)
         throw Error{CS_DEVICE_REQUIRED};
-    if (platform.backend == CS_BACKEND_NONE)
-        throw Error{CS_UNSUPPORTED};
     require(bytes.size() > key_prefix &&
                 std::equal(key_magic.begin(), key_magic.end(), bytes.begin()),
             CS_INVALID_REFERENCE);
     StorageKey key;
     key.selected = &storage_platform_for(bytes[4]);
     const auto& selected = *key.selected;
+    // Reject an interactive reference before touching its provider.
+    if ((required & CS_SILENT_OPERATIONS) != 0)
+        require((selected.backend == CS_BACKEND_WINDOWS_TPM ||
+                 selected.backend == CS_BACKEND_LINUX_TPM ||
+                 selected.backend == CS_BACKEND_SECURE_ENCLAVE_SILENT), CS_SECURITY_POLICY);
     key.session = selected.session != nullptr ? selected.session() : nullptr;
     auto capabilities = available(selected, required);
     selected.open(bytes.subspan(key_prefix), capabilities);

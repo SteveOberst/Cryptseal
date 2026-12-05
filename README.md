@@ -24,7 +24,8 @@ Cryptseal provides separate APIs for these tasks:
 
 - **[Data protection](https://SteveOberst.github.io/Cryptseal/features/data-protection.html):**
   encrypt and decrypt application data with associated context, and reopen
-  protected keys across processes.
+  protected keys across processes. On supported devices, select user
+  verification or silent hardware-backed storage.
 - **[Signing](https://SteveOberst.github.io/Cryptseal/features/signing.html):**
   create independent signing credentials, export public keys, and verify
   signatures offline without an authentication prompt.

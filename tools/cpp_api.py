@@ -11,6 +11,7 @@ from generation import DEFAULT_OUTPUT
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = DEFAULT_OUTPUT / 'cpp_api.json'
+SNAPSHOT_SCHEMA = 1
 
 
 def write_generated(path, content):
@@ -59,7 +60,7 @@ def clang_command(override=None):
 
 
 def normalized_type(value):
-    return re.sub(r'\bconst\s+|\s*&+$', '', value).strip()
+    return re.sub(r'\bconst\s+|\s*&+$|(?<![\w:])cryptseal::', '', value).strip()
 
 
 def empty_default(node):
@@ -138,13 +139,14 @@ def scan(clang=None):
     result = subprocess.run(command, capture_output=True, text=True, encoding='utf-8')
     if result.returncode:
         raise RuntimeError('Could not parse the public C++ API:\n' + result.stderr)
-    return {'header_sha256': header_digest(), **parse_ast(result.stdout)}
+    return {'schema': SNAPSHOT_SCHEMA, 'header_sha256': header_digest(), **parse_ast(result.stdout)}
 
 
 def load(*, refresh=False, check=False, clang=None, cache=SNAPSHOT):
     cache = Path(cache)
     existing = json.loads(cache.read_text(encoding='utf-8')) if cache.is_file() else None
-    stale = not existing or existing.get('header_sha256') != header_digest()
+    stale = (not existing or existing.get('schema') != SNAPSHOT_SCHEMA
+             or existing.get('header_sha256') != header_digest())
     if check and stale:
         raise ValueError('C++ API snapshot is stale. Run python tools/generate_api.py --refresh-cpp.')
     if refresh or stale:

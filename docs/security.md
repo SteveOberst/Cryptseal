@@ -25,6 +25,11 @@ alone aren't interchangeable guarantees.
 
 ## Native verification policy
 
+Storage with `SILENT_OPERATIONS` protects copied files through hardware and
+device binding. A process with access to the same user's platform key can
+request decryption without a human approval step. Choose the verified mode if
+the application needs the platform to authorize use of the original credential.
+
 For each protected decrypt or sign request, Cryptseal invokes the configured
 native key operation. The provider determines what verification satisfies
 that operation. Cryptseal doesn't add an authentication session or retain a
@@ -101,9 +106,10 @@ setting a bit doesn't itself turn a software key into a hardware key. Reported
 properties and unknown properties don't satisfy a requirement. TPM presence,
 for example, isn't evidence that a particular key uses that TPM.
 
-On Windows, requiring `HARDWARE_BACKED` or `DEVICE_BOUND` for a new storage key
-selects the combined Hello/TPM mechanism. It creates a separate key in the
-Microsoft Platform Crypto Provider and requires both Hello and TPM operations
+On Windows, `SILENT_OPERATIONS` selects a TPM key without user verification.
+When a policy omits `SILENT_OPERATIONS`, requiring `HARDWARE_BACKED` or
+`DEVICE_BOUND` selects the combined Hello/TPM mechanism. It creates a separate
+key in the Microsoft Platform Crypto Provider and requires both Hello and TPM operations
 for decryption. Failure doesn't fall back to the default Hello-only mechanism.
 An existing Hello-only reference keeps its original properties; opening it with
 stronger requirements rejects it rather than upgrading its data.
@@ -119,8 +125,9 @@ native key mechanism. macOS Secure Enclave support is a preview feature. See
 
 ## Example: a Windows JSON secrets file
 
-For hardware-bound storage, create the key with `HARDWARE_BACKED`, `DEVICE_BOUND`,
-and `USER_VERIFICATION_REQUIRED`, then use the same policy when reopening it.
+For hardware-bound storage with Windows Hello, create the key with
+`HARDWARE_BACKED`, `DEVICE_BOUND`, and `USER_VERIFICATION_REQUIRED`. Use the
+same policy when reopening it.
 The Windows Hello/TPM mechanism creates two persistent private keys: a Hello
 credential and a dedicated TPM decryption key. Its opaque reference contains
 identities and public keys, not a PIN or data-encryption secret.
@@ -144,8 +151,9 @@ PIN-guessing check. After a successful authorized operation, application memory
 can contain the DEK and plaintext; this remains part of the stated process
 boundary.
 
-Without hardware requirements, Windows uses the original Hello-only mechanism:
-its verified signature directly derives the envelope key. That path also uses
+For a policy that omits `SILENT_OPERATIONS` and both hardware and device
+requirements, Windows uses its Hello-only mechanism. The verified signature
+directly derives the envelope key. That path also uses
 Hello when saving a record. Its report doesn't establish TPM protection for the
 specific Hello key. See [Windows mechanisms](capabilities.md#windows-hello).
 
@@ -168,6 +176,7 @@ verification step. Each backend supplies the envelope key differently:
 | --- | --- |
 | Windows Hello data protection | A dedicated Key Credential Manager RSA-2048 credential signs a domain-separated random salt. Cryptseal verifies RSA PKCS#1 v1.5 with SHA-256 against the saved public key, then hashes the signature with SHA-256 for the envelope key. Both protection and decryption require that operation. |
 | Windows Hello/TPM data protection | A dedicated TPM RSA-2048 key wraps a random 32-byte DEK using OAEP-SHA256. An independent, reference-bound Hello signature derives the AES-256-GCM key that protects this wrapped value. Decryption authenticates the inner layer before the TPM private operation, then authenticates the payload. |
+| Silent TPM storage on Windows and Linux | A TPM RSA-2048 key wraps the DEK using OAEP-SHA256. The provider performs the private operation without requesting user verification. |
 | macOS Secure Enclave | A device-local P-256 private key uses `privateKeyUsage` and `biometryCurrentSet` access control. Ephemeral P-256 key agreement and HKDF-SHA-256 derive a wrapping key for a random AES data key. Decryption performs the protected key agreement through a fresh `LAContext` with reuse set to zero. |
 | External FIDO2 | libfido2 creates a non-discoverable credential with `hmac-secret` and mandatory credential UV. Each data operation obtains the 32-byte HMAC secret for the envelope salt and verifies the assertion's signature, user-presence flag, and user-verification flag. |
 
@@ -269,6 +278,14 @@ Enrollment attempts rollback on failure. A failed cleanup reports an error;
 process termination between native writes can leave orphaned credentials.
 There is no transaction spanning the two providers and no automatic bulk
 cleanup of similarly named credentials.
+
+Linux TPM storage derives an owner-hierarchy primary key from the TPM.
+The reference identifies that key and the individual enrollment. The backend
+returns `UNSUPPORTED` for credential deletion. Discarding your copy of a
+reference leaves other copies usable while the TPM hierarchy remains available.
+Clearing or replacing the TPM makes the reference unusable. Any process with
+access to the TPM device and owner hierarchy can use the derived key. Control
+this access through the host's TPM device permissions.
 
 macOS and external FIDO2 do not expose credential deletion through this API.
 Discarding a reference removes your copy, but does not revoke other saved

@@ -170,6 +170,62 @@ public final class JnaBindings implements NativeBindings {
         }
     }
 
+    public long operationCreate(byte[] reason, long parent_window, int timeout_ms) {
+        try (var text = new Input(reason, 256)) {
+            var output = new PointerByReference();
+            check(api.cs_operation_create(text.pointer(), text.size, parent_window, timeout_ms, output));
+            return handle(output);
+        }
+    }
+
+    public void operationCancel(long operation) { api.cs_operation_cancel(key(operation)); }
+    public void operationClose(long operation) { api.cs_operation_close(key(operation)); }
+
+    public long createWithOptions(byte[] label, int required, long operation) {
+        return createWithOptions(label, required, operation, false);
+    }
+
+    public long signingCreateWithOptions(byte[] label, int required, long operation) {
+        return createWithOptions(label, required, operation, true);
+    }
+
+    private long createWithOptions(byte[] label, int required, long operation, boolean signing) {
+        try (var name = new Input(label, CS_MAX_LABEL)) {
+            var output = new PointerByReference();
+            check(signing
+                ? api.cs_signing_key_create_with_options(name.pointer(), name.size, required, key(operation), output)
+                : api.cs_key_create_with_options(name.pointer(), name.size, required, key(operation), output));
+            return handle(output);
+        }
+    }
+
+    private byte[] transformWithOptions(long handle, byte[] input, byte[] aad, long operation, boolean protect) {
+        try (var data = new Input(input, protect ? CS_MAX_PAYLOAD : MAX_ENVELOPE);
+             var context = new Input(aad, CS_MAX_AAD); var output = new Output()) {
+            check(protect
+                ? api.cs_protect_with_options(key(handle), data.pointer(), data.size, context.pointer(),
+                                              context.size, key(operation), output.buffer)
+                : api.cs_unprotect_with_options(key(handle), data.pointer(), data.size, context.pointer(),
+                                                context.size, key(operation), output.buffer));
+            return output.bytes(protect ? MAX_ENVELOPE : CS_MAX_PAYLOAD);
+        }
+    }
+
+    public byte[] protectWithOptions(long handle, byte[] input, byte[] aad, long operation) {
+        return transformWithOptions(handle, input, aad, operation, true);
+    }
+
+    public byte[] unprotectWithOptions(long handle, byte[] input, byte[] aad, long operation) {
+        return transformWithOptions(handle, input, aad, operation, false);
+    }
+
+    public byte[] signWithOptions(long handle, byte[] input, long operation) {
+        try (var data = new Input(input, CS_MAX_PAYLOAD); var output = new Output()) {
+            check(api.cs_sign_with_options(key(handle), data.pointer(), data.size, key(operation), output.buffer));
+            return output.bytes(CS_MAX_SIGNATURE);
+        }
+    }
+
     public long open(byte[] reference, int required) {
         try (var bytes = new Input(reference, CryptsealLibrary.CS_MAX_REFERENCE)) {
             var output = new PointerByReference();

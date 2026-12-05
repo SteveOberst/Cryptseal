@@ -9,6 +9,30 @@
 
 namespace cryptseal {
 
+/** Optional context for a single storage or signing call. Cancel from another thread. */
+class OperationOptions final {
+public:
+    OperationOptions() = default;
+    [[nodiscard]] static OperationOptions create(std::string_view reason = {},
+                                                 std::uint32_t timeout_ms = {},
+                                                 std::uint64_t parent_window = {}) {
+        detail::require_abi();
+        cs_operation* operation = nullptr;
+        detail::check(cs_operation_create(reinterpret_cast<const std::uint8_t*>(reason.data()),
+                                           reason.size(), parent_window, timeout_ms, &operation));
+        OperationOptions options;
+        options.value_ = std::shared_ptr<cs_operation>(operation, cs_operation_close);
+        return options;
+    }
+
+    void cancel() const noexcept { cs_operation_cancel(value_.get()); }
+
+private:
+    friend class SecureKey;
+    friend class SigningKey;
+    std::shared_ptr<cs_operation> value_;
+};
+
 /** An opaque provider selection, not a credential or an authentication session. */
 class KeyProvider final {
 public:

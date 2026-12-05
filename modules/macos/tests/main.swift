@@ -165,13 +165,13 @@ private func bridgeChecks() {
     invalidLabel.withUnsafeBufferPointer { label in
         output.withUnsafeMutableBufferPointer { destination in
             check(macCreate(label.baseAddress, label.count, destination.baseAddress!,
-                            destination.count, &written) == UInt32(CS_INVALID_ARGUMENT),
+                            destination.count, &written, nil) == UInt32(CS_INVALID_ARGUMENT),
                   "storage rejects invalid UTF-8 before enrollment")
             check(written == 0, "storage initializes its length output on failure")
             written = 99
             check(macSigningCreate(label.baseAddress, label.count,
                                    destination.baseAddress!, destination.count,
-                                   &written) == UInt32(CS_INVALID_ARGUMENT),
+                                   &written, nil) == UInt32(CS_INVALID_ARGUMENT),
                   "signing rejects invalid UTF-8 before enrollment")
             check(written == 0, "signing initializes its length output on failure")
         }
@@ -215,10 +215,15 @@ private func authenticationChecks() {
                               fallback: .platformError) == .authFailed,
               "native authentication denial maps to AUTH_FAILED")
     }
-    for code in [LAError.Code.biometryNotAvailable, .biometryNotEnrolled, .biometryLockout] {
+    let unavailable: [(LAError.Code, Status)] = [
+        (.biometryNotAvailable, .unavailable),
+        (.biometryNotEnrolled, .biometryNotEnrolled),
+        (.biometryLockout, .authenticatorLocked)
+    ]
+    for (code, status) in unavailable {
         check(operationStatus(NSError(domain: LAError.errorDomain, code: code.rawValue),
-                              fallback: .platformError) == .unavailable,
-              "native biometric unavailability is distinct from cancellation")
+                              fallback: .platformError) == status,
+              "native biometric failures retain their distinct meanings")
     }
     for code in [errSecUserCanceled] {
         check(operationStatus(NSError(domain: NSOSStatusErrorDomain, code: Int(code)),

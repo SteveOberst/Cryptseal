@@ -1,0 +1,18 @@
+@@ {"defaults": [true, true, true], "name": "create", "return": "OperationOptions", "static": true, "types": ["std::string_view", "std::uint32_t", "std::uint64_t"]}
+Objects.requireNonNull(@arg0@, "reason");
+if (@arg1@ < 0) throw new IllegalArgumentException("timeoutMs cannot be negative");
+Bindings.requireLoaded();
+long handle = Bindings.api().operationCreate(@arg0@.getBytes(StandardCharsets.UTF_8), @arg2@, @arg1@);
+try {
+    return new OperationOptions(handle);
+} catch (RuntimeException | Error failure) {
+    Bindings.api().operationClose(handle);
+    throw failure;
+}
+@@ {"defaults": [], "name": "cancel", "return": "void", "static": false, "types": []}
+if (configured()) {
+    use(operation -> {
+        Bindings.api().operationCancel(operation);
+        return null;
+    });
+}
