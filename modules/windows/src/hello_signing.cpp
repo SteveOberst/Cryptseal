@@ -155,7 +155,7 @@ auto await_interaction(const Async& pending) {
     if (current_operation != nullptr) {
         while (pending.Status() == winrt::Windows::Foundation::AsyncStatus::Started) {
             if (current_operation->status() != CS_OK) {
-                pending.Cancel();
+                try { pending.Cancel(); } catch (const winrt::hresult_error&) {}
                 break;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
@@ -256,9 +256,12 @@ Bytes public_blob(const View spki) {
     return result;
 }
 
-KeyCredential credential(const Reference& reference) {
+KeyCredential credential(const Reference& reference, const bool interactive_call = false) {
     HELLO_TRACE("Opening exact Hello credential.");
-    const auto result = KeyCredentialManager::OpenAsync(winrt::to_hstring(reference.name)).get();
+    if (interactive_call) checkpoint();
+    const auto pending = KeyCredentialManager::OpenAsync(winrt::to_hstring(reference.name));
+    const auto result = interactive_call ? await_interaction(pending) : pending.get();
+    if (interactive_call) checkpoint();
     check(result.Status());
     HELLO_TRACE("Opened Hello credential.");
     const auto key = result.Credential();
@@ -457,7 +460,7 @@ void derive(const View reference_bytes, const View salt, const Output key) {
     const Reference reference(reference_bytes);
     const auto input = message(salt);
     runtime([&] {
-        const auto native_key = credential(reference);
+        const auto native_key = credential(reference, true);
         prepare_interaction();
         HELLO_TRACE("Requesting Hello signature.");
         const auto operation = native_key.RequestSignAsync(CryptographicBuffer::CreateFromByteArray(input));
@@ -556,7 +559,7 @@ void derive_storage_tpm(const View bytes, const View reference_digest, const Vie
     input.insert(input.end(), salt.begin(), salt.end());
     const Reference reference(bytes);
     runtime([&] {
-        const auto native_key = credential(reference);
+        const auto native_key = credential(reference, true);
         prepare_interaction();
         const auto result = await_interaction(native_key.RequestSignAsync(
             CryptographicBuffer::CreateFromByteArray(input)));
@@ -619,7 +622,7 @@ Bytes signing_public_key(const View bytes) {
 Bytes sign_message(const View bytes, const View input) {
     const Reference reference(bytes, true);
     return runtime([&] {
-        const auto key = credential(reference);
+        const auto key = credential(reference, true);
         prepare_interaction();
         const auto operation = key.RequestSignAsync(CryptographicBuffer::CreateFromByteArray(input));
         const auto result = await_interaction(operation);

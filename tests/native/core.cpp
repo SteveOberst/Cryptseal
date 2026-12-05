@@ -1,7 +1,9 @@
 #include <cryptseal/internal/backend.h>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <latch>
 #include <thread>
 
 namespace {
@@ -13,6 +15,7 @@ extern "C" uint32_t cryptseal_fixture_delete_attempts();
 extern "C" void cryptseal_fixture_probe_failure(uint32_t status, uint32_t detail);
 extern "C" void cryptseal_fixture_composite(bool enabled);
 extern "C" void cryptseal_fixture_composite_cleanup_failure(uint32_t detail);
+extern "C" void cryptseal_fixture_unprotect_hook(void (*hook)(void*), void* context);
 
 void check(const bool condition, const int line) {
     if (!condition) {
@@ -39,6 +42,40 @@ void round_trip(const cs_key* const key, const View plain, const View aad = {}) 
     CHECK(cs_unprotect(key, encrypted.data(), encrypted.size(), aad.data(), aad.size(), &result) == CS_OK);
     CHECK(std::ranges::equal(plain, View(result.data, result.size)));
     cs_buffer_free(&result);
+}
+
+void check_interruption(const cs_key* key, View ciphertext, View aad) {
+    struct Paused { std::latch entered{1}; std::latch resume{1}; } paused;
+    cs_operation* canceled = nullptr;
+    CHECK(cs_operation_create(nullptr, 0, 0, 0, &canceled) == CS_OK);
+    std::jthread worker([&] {
+        cryptseal_fixture_unprotect_hook([](void* context) {
+            auto& pause = *static_cast<Paused*>(context);
+            pause.entered.count_down();
+            pause.resume.wait();
+        }, &paused);
+        cs_buffer result{};
+        CHECK(cs_unprotect_with_options(key, ciphertext.data(), ciphertext.size(), aad.data(),
+                                        aad.size(), canceled, &result) == CS_CANCELLED);
+        CHECK(result.data == nullptr && result.size == 0);
+    });
+    paused.entered.wait();
+    cs_operation_cancel(canceled);
+    paused.resume.count_down();
+    worker.join();
+    cs_operation_close(canceled);
+
+    cs_operation* timed = nullptr;
+    CHECK(cs_operation_create(nullptr, 0, 0, 20, &timed) == CS_OK);
+    cryptseal_fixture_unprotect_hook([](void*) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    }, nullptr);
+    cs_buffer result{};
+    CHECK(cs_unprotect_with_options(key, ciphertext.data(), ciphertext.size(), aad.data(),
+                                    aad.size(), timed, &result) == CS_TIMED_OUT);
+    CHECK(result.data == nullptr && result.size == 0);
+    cryptseal_fixture_unprotect_hook(nullptr, nullptr);
+    cs_operation_close(timed);
 }
 
 } // namespace
@@ -133,13 +170,7 @@ int main() {
     CHECK(cs_unprotect(first, ciphertext.data(), ciphertext.size(), aad.data(), aad.size(), &result) == CS_OK);
     CHECK(std::ranges::equal(plain, View(result.data, result.size)));
     cs_buffer_free(&result);
-    cs_operation* canceled_open = nullptr;
-    CHECK(cs_operation_create(nullptr, 0, 0, 0, &canceled_open) == CS_OK);
-    cs_operation_cancel(canceled_open);
-    CHECK(cs_unprotect_with_options(first, ciphertext.data(), ciphertext.size(), aad.data(),
-                                    aad.size(), canceled_open, &result) == CS_CANCELLED);
-    CHECK(result.data == nullptr && result.size == 0);
-    cs_operation_close(canceled_open);
+    check_interruption(first, ciphertext, aad);
     CHECK(cs_unprotect(second, ciphertext.data(), ciphertext.size(), aad.data(), aad.size(), &result) == CS_WRONG_KEY);
     CHECK(cs_unprotect(first, ciphertext.data(), ciphertext.size(), nullptr, 0, &result) == CS_INVALID_CIPHERTEXT);
     for (size_t size = 0; size < ciphertext.size(); ++size) {

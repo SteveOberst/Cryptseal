@@ -278,7 +278,7 @@ return jni<jlong>(env, [&] {
 });
 @@ {"name": "signWithOptions", "return": "byte[]", "types": ["long", "byte[]", "long"]}
 return jni<jbyteArray>(env, [&] {
-    Input message;
+    Input message{true};
     message.read(env, @arg1@, CS_MAX_PAYLOAD);
     NativeBuffer output;
     check(cs_sign_with_options(reinterpret_cast<cs_signing_key*>(static_cast<uintptr_t>(@arg0@)),

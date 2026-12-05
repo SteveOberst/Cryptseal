@@ -17,6 +17,8 @@ thread_local uint32_t probe_status{};
 thread_local uint32_t probe_detail{};
 thread_local bool composite_enabled{};
 thread_local uint32_t composite_cleanup_failure{};
+thread_local void (*unprotect_hook)(void*){};
+thread_local void* unprotect_hook_context{};
 }
 
 extern "C" void cryptseal_fixture_probe_failure(uint32_t status, uint32_t detail) {
@@ -31,6 +33,10 @@ extern "C" uint32_t cryptseal_fixture_delete_attempts() { return delete_attempts
 extern "C" void cryptseal_fixture_composite(const bool enabled) { composite_enabled = enabled; }
 extern "C" void cryptseal_fixture_composite_cleanup_failure(const uint32_t detail) {
     composite_cleanup_failure = detail;
+}
+extern "C" void cryptseal_fixture_unprotect_hook(void (*hook)(void*), void* context) {
+    unprotect_hook = hook;
+    unprotect_hook_context = context;
 }
 
 // Test-only adapter exercises the envelope with the same OS AEAD as the production target.
@@ -59,6 +65,7 @@ const cryptseal::Platform cryptseal::platform{
         sha256(data, key);
     },
     .unprotect_key = [](const View reference, const View capsule, const Output key) {
+        if (unprotect_hook != nullptr) unprotect_hook(unprotect_hook_context);
         std::array<Byte, key_size * 2> data{};
         std::ranges::copy(reference, data.begin());
         std::ranges::copy(capsule, data.begin() + key_size);
