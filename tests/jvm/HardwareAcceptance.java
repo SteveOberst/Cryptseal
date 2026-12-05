@@ -72,12 +72,12 @@ public final class HardwareAcceptance {
         requireCandidate();
         byte[] payload = randomBytes(PAYLOAD_BYTES);
         byte[] aad = randomBytes(AAD_BYTES);
-        String runId = UUID.randomUUID().toString();
+        String label = "Cryptseal acceptance " + UUID.randomUUID();
         writeDurably(directory.resolve("payload.bin"), payload);
         writeDurably(directory.resolve("aad.bin"), aad);
-        createKey(directory, "alpha", "Cryptseal acceptance alpha " + runId, payload, aad);
-        createKey(directory, "beta", "Cryptseal acceptance beta " + runId, payload, aad);
-        System.out.println("Created two strictly verified keys with distinct labels.");
+        createKey(directory, "alpha", label, payload, aad);
+        createKey(directory, "beta", label, payload, aad);
+        System.out.println("Created two strictly verified keys under the same label.");
         System.out.println("Durable references and random test records: " + directory);
     }
 
@@ -111,6 +111,7 @@ public final class HardwareAcceptance {
         byte[] aad = Files.readAllBytes(directory.resolve("aad.bin"));
         if (payload.length != PAYLOAD_BYTES || aad.length != AAD_BYTES)
             throw new AssertionError("Expected separate random 32-byte payload and AAD");
+        byte[] otherRecord = Files.readAllBytes(directory.resolve("beta.record"));
         for (String id : new String[]{"alpha", "beta"}) {
             byte[] reference = Files.readAllBytes(directory.resolve(id + ".ref"));
             byte[] record = Files.readAllBytes(directory.resolve(id + ".record"));
@@ -118,10 +119,18 @@ public final class HardwareAcceptance {
                 requireStrictKey(key.capabilities(), id);
                 if (!Arrays.equals(payload, key.unprotect(record, aad)))
                     throw new AssertionError(id + " did not recover its process-persistent record");
+                if (id.equals("alpha")) {
+                    try {
+                        key.unprotect(otherRecord, aad);
+                        throw new AssertionError("Two enrollments reused the same identity");
+                    } catch (CryptsealException error) {
+                        if (error.status() != Status.WRONG_KEY) throw error;
+                    }
+                }
                 System.out.println(id + ".reopen=verified; " + key.capabilities());
             }
         }
-        System.out.println("PASS: both app-created references reopened in a separate JVM process.");
+        System.out.println("PASS: both references reopened and the first rejected the second record.");
     }
 
     private static void cleanup(Path directory) throws IOException {

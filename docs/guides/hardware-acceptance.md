@@ -2,8 +2,9 @@
 
 Use this acceptance flow on a system where the silent hardware policy is
 available. It requires Java 21 and a JNI-enabled Cryptseal JAR. The flow probes
-without UI, creates two keys with distinct labels, and opens both from a second
-Java process. It requires `SILENT_OPERATIONS`, `HARDWARE_BACKED`,
+without UI, creates two keys under the same display label, and opens both from a
+second Java process. It checks that one enrollment rejects the other's record.
+It requires `SILENT_OPERATIONS`, `HARDWARE_BACKED`,
 `DEVICE_BOUND`, and `NON_EXPORTABLE_KEY` for both created and reopened keys.
 
 Choose a new private directory. The tool writes opaque key references, encrypted
@@ -27,3 +28,14 @@ The flow retains credentials by default. On Windows, pass
 `--cleanup-windows` to attempt credential deletion after reopen and verify that
 the references no longer open. Other platforms retain the credentials and
 references; the tool does not report unsupported deletion as success.
+
+To check persistence across a normal system restart, retain the first run's
+directory. After restarting, run only the open step with the same SDK JAR.
+
+```sh
+java -Dcryptseal.binding=jni -cp SDK_JAR tests/jvm/HardwareAcceptance.java \
+  open ACCEPTANCE_DIRECTORY
+```
+
+Replace `SDK_JAR` with the JNI-enabled JAR path and `ACCEPTANCE_DIRECTORY` with
+the retained directory. The test reports if both keys can decrypt their records.
