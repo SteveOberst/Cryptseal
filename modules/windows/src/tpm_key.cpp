@@ -188,7 +188,7 @@ static Reference create_key(const View identifier, const bool silent_only) {
     } catch (...) {
         const auto failure = std::current_exception();
         if (key.value != 0) {
-            const auto cleanup = NCryptDeleteKey(key.value, NCRYPT_SILENT_FLAG);
+            const auto cleanup = NCryptDeleteKey(key.value, 0);
             if (cleanup != ERROR_SUCCESS)
                 throw Error{CS_PLATFORM_ERROR, static_cast<uint32_t>(cleanup)};
             key.value = 0;
@@ -233,7 +233,8 @@ void remove(const Reference &reference) {
     Handle storage, key;
     if (!open(reference, storage, key))
         return;
-    checked(NCryptDeleteKey(key.value, NCRYPT_SILENT_FLAG));
+    // The Platform Crypto Provider rejects NCRYPT_SILENT_FLAG for deletion.
+    checked(NCryptDeleteKey(key.value, 0));
     key.value = 0;
 }
 } // namespace cryptseal::tpm
