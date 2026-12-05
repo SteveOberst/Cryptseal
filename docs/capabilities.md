@@ -184,7 +184,8 @@ the name of a TPM owner-hierarchy primary key before enforcing hardware and
 device binding. This is local provider evidence, not a TPM attestation. The
 opaque reference is a bounded versioned identifier for that primary key; it
 does not identify a separately deletable credential. Deleting the reference
-cannot revoke copies of it. The Linux backend does not support gate checks.
+cannot revoke copies of it, and the Linux backend returns `UNSUPPORTED` for
+credential deletion. The Linux backend does not support gate checks.
 
 `ENCRYPTION_WITHOUT_AUTHENTICATION` describes protection only.
 `SILENT_OPERATIONS` also covers decryption and key setup. A synchronous silent
