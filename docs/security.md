@@ -276,11 +276,12 @@ There is no transaction spanning the two providers and no automatic bulk
 cleanup of similarly named credentials.
 
 Linux TPM storage derives the same owner-hierarchy primary key from the TPM
-and stores only its name in the reference. Deleting a reference validates that
-it still names the current TPM key; it does not delete the primary key or revoke
-other copies. Anyone with a copied reference can continue using it while the
-TPM hierarchy remains available. Clearing or replacing the TPM makes the
-reference unusable. This mechanism does not provide per-reference revocation.
+and stores its name in the reference. Cryptseal does not support credential
+deletion for this backend; deleting your application's reference cannot delete
+the primary key or revoke other copies. Anyone with a copied reference can
+continue using it while the TPM hierarchy remains available. Clearing or
+replacing the TPM makes the reference unusable. This mechanism does not provide
+per-reference revocation.
 It also does not isolate references by operating-system user: any process that
 can access the TPM device and owner hierarchy can use the derived key. Protect
 device access with the host's TPM device permissions.
