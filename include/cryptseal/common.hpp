@@ -95,8 +95,8 @@ struct Capabilities {
     [[nodiscard]] bool supports_foreground_hint() const noexcept {
         return backend == Backend::WINDOWS_HELLO || backend == Backend::WINDOWS_HELLO_TPM;
     }
-    /** The provider can receive a cancellation request while authentication is pending. */
-    [[nodiscard]] bool supports_prompt_cancellation() const noexcept {
+    /** The provider accepts cancellation of a pending operation. The OS owns any dialog. */
+    [[nodiscard]] bool supports_operation_cancellation() const noexcept {
         return supports_foreground_hint();
     }
     [[nodiscard]] bool supports_prompt_reason() const noexcept {

@@ -8,7 +8,7 @@ result.removeAll(unavailable);
 return Set.copyOf(result);
 @@ {"defaults": [], "name": "supports_foreground_hint", "return": "bool", "static": false, "types": []}
 return backend == Backend.WINDOWS_HELLO || backend == Backend.WINDOWS_HELLO_TPM;
-@@ {"defaults": [], "name": "supports_prompt_cancellation", "return": "bool", "static": false, "types": []}
+@@ {"defaults": [], "name": "supports_operation_cancellation", "return": "bool", "static": false, "types": []}
 return supportsForegroundHint();
 @@ {"defaults": [], "name": "supports_prompt_reason", "return": "bool", "static": false, "types": []}
 return backend == Backend.SECURE_ENCLAVE;

@@ -6,7 +6,7 @@ To unlock without user interaction, use the
 [silent storage policy](../capabilities.md#silent-storage).
 
 1. Probe the storage or signing policy before offering the action. Inspect
-   `supportsForegroundHint()`, `supportsPromptCancellation()`, and
+   `supportsForegroundHint()`, `supportsOperationCancellation()`, and
    `supportsPromptReason()` on the JVM report to determine which controls the
    mechanism accepts. C++ and Python use snake case for these methods.
 2. Create one `OperationOptions` for the worker call. In a Windows desktop app,
@@ -17,11 +17,15 @@ To unlock without user interaction, use the
    for the worker to return before discarding the operation. Keep the reference
    and ciphertext on `CANCELLED` or `TIMED_OUT`.
 
-Windows Hello accepts a request to cancel pending authentication. Windows
-controls when the dialog closes. A deadline requests cancellation when the
-native call reaches it. An operation already in a provider can finish after
-the deadline. The JVM key's `close()` rejects new work and releases its native
-handle after the active call exits. Cancel the options to interrupt the call.
+Windows Hello accepts a cancellation request for a pending operation. The
+Windows Security dialog can stay open after Cryptseal returns `CANCELLED` or
+`TIMED_OUT`. If it remains visible, ask the person to select **Cancel** in that
+dialog before starting a new authentication attempt.
+
+A deadline requests cancellation when the native call reaches it. The provider
+can return after the deadline. The JVM key's `close()` rejects new work and
+releases its native handle after the active call exits. Cancel the options to
+request interruption of the active call.
 
 Windows can attempt to activate the HWND before asking Hello to open the
 prompt. Hello decides where to place its dialog, including in fullscreen.

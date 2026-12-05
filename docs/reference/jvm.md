@@ -130,7 +130,10 @@ creates single-use options for a built-in provider. Overloads omit trailing
 arguments and default to an empty reason, no deadline, and no foreground hint.
 Pass the object after `Authentication` to `SecureKey.create`, `protect`,
 `unprotect`, `SigningKey.create`, or `sign`. Invoke `cancel()` from another
-thread to request cancellation. See [Manage native prompts](../guides/native-prompts.md).
+thread to request cancellation. A report's `supportsOperationCancellation()`
+indicates that the provider accepts cancellation while an operation is pending.
+The system controls when its dialog closes.
+See [Manage native prompts](../guides/native-prompts.md).
 
 ## Sign and verify data
 

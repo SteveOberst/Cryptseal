@@ -6,7 +6,7 @@ return self.availability == Availability.CANDIDATE and self.enforced & @arg0@.re
 return Capability(~int(self.enforced | self.reported | self.unavailable))
 @@ {"defaults": [], "name": "supports_foreground_hint", "return": "bool", "static": false, "types": []}
 return self.backend in (Backend.WINDOWS_HELLO, Backend.WINDOWS_HELLO_TPM)
-@@ {"defaults": [], "name": "supports_prompt_cancellation", "return": "bool", "static": false, "types": []}
+@@ {"defaults": [], "name": "supports_operation_cancellation", "return": "bool", "static": false, "types": []}
 return self.supports_foreground_hint()
 @@ {"defaults": [], "name": "supports_prompt_reason", "return": "bool", "static": false, "types": []}
 return self.backend == Backend.SECURE_ENCLAVE

@@ -49,6 +49,10 @@ The OS can conflate cancellation, denial, timeouts, and credential availability.
 Treat the status as the library's mapping of that result, not a reconstruction
 of what the person did in the UI.
 
+After `CANCELLED` or `TIMED_OUT`, the Windows Security dialog can stay open.
+If it remains visible, have the person select **Cancel** before retrying. See
+[Manage native prompts](guides/native-prompts.md).
+
 `INVALID_SIGNATURE` (24) means a signature does not match. Python, JVM, and C++
 offline-verification helpers return `false` for this status; other failures
 remain exceptions.
