@@ -43,8 +43,8 @@ func macProbe(_ detail: UnsafeMutablePointer<UInt32>) -> UInt32 {
 
 @_cdecl("cs_mac_create")
 func macCreate(_ label: UnsafePointer<UInt8>?, _ labelSize: Int, _ out: UnsafeMutablePointer<UInt8>, _ capacity: Int,
-               _ written: UnsafeMutablePointer<Int>) -> UInt32 {
-    createAgreement(label, labelSize, out, capacity, written, silent: false)
+               _ written: UnsafeMutablePointer<Int>, _ promptReason: UnsafePointer<CChar>?) -> UInt32 {
+    createAgreement(label, labelSize, out, capacity, written, silent: false, promptReason: promptReason)
 }
 
 @_cdecl("cs_mac_create_silent")
@@ -55,7 +55,8 @@ func macCreateSilent(_ out: UnsafeMutablePointer<UInt8>, _ capacity: Int,
 
 private func createAgreement(_ label: UnsafePointer<UInt8>?, _ labelSize: Int,
                              _ out: UnsafeMutablePointer<UInt8>, _ capacity: Int,
-                             _ written: UnsafeMutablePointer<Int>, silent: Bool) -> UInt32 {
+                             _ written: UnsafeMutablePointer<Int>, silent: Bool,
+                             promptReason: UnsafePointer<CChar>? = nil) -> UInt32 {
     written.pointee = 0
     guard let name = String(data: data(label, labelSize), encoding: .utf8) else {
         return Status.invalidArgument.rawValue
@@ -63,9 +64,9 @@ private func createAgreement(_ label: UnsafePointer<UInt8>?, _ labelSize: Int,
     guard let policy = try? EnclaveKeyPolicy.accessControl(silent: silent) else {
         return Status.securityPolicy.rawValue
     }
-    let auth = authenticationContext(reason: "Unlock data protected by Cryptseal", silent: silent)
+    let reason = name.isEmpty ? "Create a Cryptseal key" : "Create the Cryptseal key for \(name)"
+    let auth = authenticationContext(reason: reason, silent: silent, promptReason: promptReason)
     defer { auth.invalidate() }
-    auth.localizedReason = name.isEmpty ? "Create a Cryptseal key" : "Create the Cryptseal key for \(name)"
     do {
         let key = try PlatformKeys.createAgreement(access: policy, context: auth)
         let reference = key.dataRepresentation
@@ -142,8 +143,9 @@ func macWrap(_ reference: UnsafePointer<UInt8>, _ size: Int,
 
 @_cdecl("cs_mac_unwrap")
 func macUnwrap(_ reference: UnsafePointer<UInt8>, _ size: Int,
-               _ capsule: UnsafePointer<UInt8>, _ output: UnsafeMutablePointer<UInt8>) -> UInt32 {
-    unwrap(reference, size, capsule, output, silent: false)
+               _ capsule: UnsafePointer<UInt8>, _ output: UnsafeMutablePointer<UInt8>,
+               _ promptReason: UnsafePointer<CChar>?) -> UInt32 {
+    unwrap(reference, size, capsule, output, silent: false, promptReason: promptReason)
 }
 
 @_cdecl("cs_mac_unwrap_silent")
@@ -154,11 +156,12 @@ func macUnwrapSilent(_ reference: UnsafePointer<UInt8>, _ size: Int,
 
 private func unwrap(_ reference: UnsafePointer<UInt8>, _ size: Int,
                     _ capsule: UnsafePointer<UInt8>, _ output: UnsafeMutablePointer<UInt8>,
-                    silent: Bool) -> UInt32 {
+                    silent: Bool, promptReason: UnsafePointer<CChar>? = nil) -> UInt32 {
     guard let parsed = try? KeyCapsule.parse(data(capsule, KeyCapsule.size)) else {
         return Status.invalidCiphertext.rawValue
     }
-    let auth = authenticationContext(reason: "Unlock data protected by Cryptseal", silent: silent)
+    let auth = authenticationContext(reason: "Unlock data protected by Cryptseal", silent: silent,
+                                     promptReason: promptReason)
     defer { auth.invalidate() }
     do {
         let recipient = try load(reference, size, auth)

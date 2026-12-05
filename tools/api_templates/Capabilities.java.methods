@@ -10,3 +10,5 @@ return Set.copyOf(result);
 return backend == Backend.WINDOWS_HELLO || backend == Backend.WINDOWS_HELLO_TPM;
 @@ {"defaults": [], "name": "supports_prompt_cancellation", "return": "bool", "static": false, "types": []}
 return supportsForegroundHint();
+@@ {"defaults": [], "name": "supports_prompt_reason", "return": "bool", "static": false, "types": []}
+return backend == Backend.SECURE_ENCLAVE;

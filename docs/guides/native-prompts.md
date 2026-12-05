@@ -6,9 +6,9 @@ To unlock without user interaction, use the
 [silent storage policy](../capabilities.md#silent-storage).
 
 1. Probe the storage or signing policy before offering the action. Inspect
-   `supportsForegroundHint()` and `supportsPromptCancellation()` on the JVM
-   report to determine which prompt controls the mechanism accepts. C++ and
-   Python expose `supports_foreground_hint()` and `supports_prompt_cancellation()`.
+   `supportsForegroundHint()`, `supportsPromptCancellation()`, and
+   `supportsPromptReason()` on the JVM report to determine which controls the
+   mechanism accepts. C++ and Python use snake case for these methods.
 2. Create one `OperationOptions` for the worker call. In a Windows desktop app,
    pass the HWND of the application's own window if available. Keep the
    options reachable from your cancel action. Use a new options object for each
@@ -26,6 +26,11 @@ handle after the active call exits. Cancel the options to interrupt the call.
 Windows can attempt to activate the HWND before asking Hello to open the
 prompt. Hello decides where to place its dialog, including in fullscreen.
 When using GLFW, test that the dialog is reachable in both display modes.
+
+In macOS preview, the interactive provider passes the reason to LocalAuthentication.
+Windows Hello uses its system text. Request cancellation before disposing of the
+worker's state. On macOS, cancellation can suppress a finished result after the
+provider returns control.
 
 ## Storage authentication requests
 

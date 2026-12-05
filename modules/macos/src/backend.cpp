@@ -1,4 +1,5 @@
 #include <cryptseal/internal/backend.h>
+#include <cryptseal/internal/operation.h>
 
 #include "bridge.h"
 
@@ -34,7 +35,8 @@ NativeCapabilities probe() {
 Bytes create(const View label, NativeCapabilities&) {
     Bytes reference(CS_MAX_REFERENCE - 5);
     size_t written{};
-    check(cs_mac_create(label.data(), label.size(), reference.data(), reference.size(), &written));
+    check(cs_mac_create(label.data(), label.size(), reference.data(), reference.size(), &written,
+                        operation_reason()));
     require(written != 0 && written <= reference.size(), CS_PLATFORM_ERROR);
     reference.resize(written);
     return reference;
@@ -47,7 +49,7 @@ void protect_key(const View reference, const Output capsule, const Output key) {
 }
 
 void unprotect_key(const View reference, const View capsule, const Output key) {
-    check(cs_mac_unwrap(reference.data(), reference.size(), capsule.data(), key.data()));
+    check(cs_mac_unwrap(reference.data(), reference.size(), capsule.data(), key.data(), operation_reason()));
 }
 
 cs_status check_gate(const View reference) { return cs_mac_check_gate(reference.data(), reference.size()); }

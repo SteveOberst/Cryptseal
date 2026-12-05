@@ -29,6 +29,11 @@ struct Operation {
 
 extern thread_local const Operation* current_operation;
 
+inline const char* operation_reason() noexcept {
+    return current_operation == nullptr || current_operation->options->reason.empty()
+        ? nullptr : current_operation->options->reason.c_str();
+}
+
 // Scope spans the synchronous call and any awaited work on the platform worker.
 class OperationScope final {
     const Operation* previous_;

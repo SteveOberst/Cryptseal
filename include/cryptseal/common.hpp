@@ -99,6 +99,9 @@ struct Capabilities {
     [[nodiscard]] bool supports_prompt_cancellation() const noexcept {
         return supports_foreground_hint();
     }
+    [[nodiscard]] bool supports_prompt_reason() const noexcept {
+        return backend == Backend::SECURE_ENCLAVE;
+    }
 };
 
 /** A policy-specific, UI-free enrollment assessment, never proof about a key. */

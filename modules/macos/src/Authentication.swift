@@ -21,9 +21,10 @@ struct Status: Equatable {
     static let interactionRequired = Status(rawValue: UInt32(CS_INTERACTION_REQUIRED))
 }
 
-func authenticationContext(reason: String, silent: Bool) -> LAContext {
+func authenticationContext(reason: String, silent: Bool,
+                           promptReason: UnsafePointer<CChar>? = nil) -> LAContext {
     let result = LAContext()
-    result.localizedReason = reason
+    result.localizedReason = promptReason.flatMap { String(validatingUTF8: $0) } ?? reason
     result.localizedFallbackTitle = ""
     result.touchIDAuthenticationAllowableReuseDuration = 0
     result.interactionNotAllowed = silent

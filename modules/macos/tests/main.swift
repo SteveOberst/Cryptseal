@@ -165,13 +165,13 @@ private func bridgeChecks() {
     invalidLabel.withUnsafeBufferPointer { label in
         output.withUnsafeMutableBufferPointer { destination in
             check(macCreate(label.baseAddress, label.count, destination.baseAddress!,
-                            destination.count, &written) == UInt32(CS_INVALID_ARGUMENT),
+                            destination.count, &written, nil) == UInt32(CS_INVALID_ARGUMENT),
                   "storage rejects invalid UTF-8 before enrollment")
             check(written == 0, "storage initializes its length output on failure")
             written = 99
             check(macSigningCreate(label.baseAddress, label.count,
                                    destination.baseAddress!, destination.count,
-                                   &written) == UInt32(CS_INVALID_ARGUMENT),
+                                   &written, nil) == UInt32(CS_INVALID_ARGUMENT),
                   "signing rejects invalid UTF-8 before enrollment")
             check(written == 0, "signing initializes its length output on failure")
         }

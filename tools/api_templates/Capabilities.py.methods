@@ -8,3 +8,5 @@ return Capability(~int(self.enforced | self.reported | self.unavailable))
 return self.backend in (Backend.WINDOWS_HELLO, Backend.WINDOWS_HELLO_TPM)
 @@ {"defaults": [], "name": "supports_prompt_cancellation", "return": "bool", "static": false, "types": []}
 return self.supports_foreground_hint()
+@@ {"defaults": [], "name": "supports_prompt_reason", "return": "bool", "static": false, "types": []}
+return self.backend == Backend.SECURE_ENCLAVE
