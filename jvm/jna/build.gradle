@@ -11,7 +11,7 @@ dependencyLocking { lockAllConfigurations() }
 
 dependencies {
     api project(':')
-    api 'net.java.dev.jna:jna:5.18.1'
+    api 'net.java.dev.jna:jna:5.19.1'
 }
 
 java {
