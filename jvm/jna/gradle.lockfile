@@ -1,5 +1,6 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-net.java.dev.jna:jna:5.18.1=compileClasspath,runtimeClasspath
-empty=annotationProcessor
+# To regenerate this file, run: ./gradlew :jna:dependencies --write-locks
+net.java.dev.jna:jna:5.19.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+empty=annotationProcessor,testAnnotationProcessor
